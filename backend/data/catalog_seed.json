@@ -1,0 +1,86 @@
+[
+  {
+    "category": "Celular",
+    "brand": "Apple",
+    "model": "iPhone SE",
+    "aliases": ["iphone", "ios", "telefone apple"]
+  },
+  {
+    "category": "Celular",
+    "brand": "Apple",
+    "model": "iPhone 15",
+    "aliases": ["iphone", "ios", "telefone apple"]
+  },
+  {
+    "category": "Celular",
+    "brand": "Motorola",
+    "model": "Moto G",
+    "aliases": ["motorola moto g", "android", "telefone motorola"]
+  },
+  {
+    "category": "Celular",
+    "brand": "Motorola",
+    "model": "Edge",
+    "aliases": ["motorola edge", "android", "telefone motorola"]
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy A",
+    "aliases": ["galaxy", "android", "telefone samsung"]
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy S",
+    "aliases": ["galaxy", "android", "telefone samsung"]
+  },
+  {
+    "category": "Celular",
+    "brand": "Xiaomi",
+    "model": "Redmi Note",
+    "aliases": ["redmi", "android", "telefone xiaomi"]
+  },
+  {
+    "category": "Celular",
+    "brand": "Xiaomi",
+    "model": "POCO",
+    "aliases": ["poco", "android", "telefone xiaomi"]
+  },
+  {
+    "category": "TV",
+    "brand": "LG",
+    "model": "OLED",
+    "aliases": ["televisão", "smart tv", "tv lg"]
+  },
+  {
+    "category": "TV",
+    "brand": "LG",
+    "model": "QNED",
+    "aliases": ["televisão", "smart tv", "tv lg"]
+  },
+  {
+    "category": "TV",
+    "brand": "Samsung",
+    "model": "Crystal UHD",
+    "aliases": ["televisão", "smart tv", "tv samsung"]
+  },
+  {
+    "category": "TV",
+    "brand": "Samsung",
+    "model": "QLED",
+    "aliases": ["televisão", "smart tv", "tv samsung"]
+  },
+  {
+    "category": "TV",
+    "brand": "Sony",
+    "model": "Bravia",
+    "aliases": ["televisão", "smart tv", "tv sony"]
+  },
+  {
+    "category": "TV",
+    "brand": "TCL",
+    "model": "QLED",
+    "aliases": ["televisão", "smart tv", "tv tcl"]
+  }
+]
