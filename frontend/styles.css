@@ -211,7 +211,9 @@ h1 {
 
 .autocomplete-option {
   display: grid;
-  gap: 0.1rem;
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.7rem;
   width: 100%;
   min-height: 3.2rem;
   padding: 0.55rem 0.65rem;
@@ -234,6 +236,16 @@ h1 {
 .autocomplete-option span {
   color: var(--muted);
   font-size: 0.85rem;
+}
+
+.autocomplete-copy {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.autocomplete-option .brand-icon {
+  color: #fff;
+  font-size: 1.05rem;
 }
 
 .autocomplete-status {
@@ -407,9 +419,75 @@ h1 {
   font-size: 0.85rem;
 }
 
+.brand-icon {
+  display: grid;
+  flex: 0 0 2.75rem;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 0.8rem;
+  color: #fff;
+  background: #52665f;
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+
+.brand-icon[data-brand="Apple"] {
+  background: #202124;
+}
+
+.brand-icon[data-brand="Motorola"] {
+  border-radius: 50%;
+  background: #1769aa;
+}
+
+.brand-icon[data-brand="Samsung"] {
+  background: #1428a0;
+  font-size: 0.8rem;
+}
+
+.brand-icon[data-brand="Xiaomi"] {
+  color: #fff;
+  background: #ff6900;
+}
+
+.brand-icon[data-brand="Netflix"] {
+  color: #e50914;
+  background: #141414;
+  font-size: 1.5rem;
+}
+
+.brand-icon[data-brand="Globoplay"] {
+  background: linear-gradient(135deg, #f8c529 0%, #ec5b2a 45%, #6533a7 100%);
+}
+
+.brand-icon[data-brand="Prime Video"] {
+  color: #fff;
+  background: #172f57;
+  font-size: 0.72rem;
+  letter-spacing: -0.06em;
+}
+
+.brand-icon[data-brand="Max"] {
+  background: #1a1747;
+  font-size: 1.05rem;
+}
+
+.brand-icon[data-brand="Disney+"] {
+  background: #10194f;
+  font-size: 0.9rem;
+}
+
+.brand-icon[data-brand="YouTube"] {
+  background: #f00;
+  font-size: 1.2rem;
+}
+
 .device-types {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
 }
 

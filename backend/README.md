@@ -7,7 +7,7 @@
 - **sqlite-vec** persiste vetores e realiza busca por proximidade dentro do SQLite.
 - O baseline de vetores usa n-gramas de caracteres, determinísticos e processados localmente. Não usa modelo de linguagem, serviço de IA remoto nem chave de API.
 
-O catálogo em `data/catalog_seed.json` é pequeno e demonstrativo. Os registros devem ser substituídos ou ampliados apenas depois da escolha e atribuição de uma fonte de dados.
+O catálogo em `data/catalog_seed.json` é pequeno e demonstrativo e inclui celulares e aplicativos de streaming. Para um aplicativo, o campo de modelo fica vazio. Ao iniciar, a API remove registros e vetores de categorias antigas, como TV, do banco persistente.
 
 ## Executar
 
@@ -21,7 +21,7 @@ python -m pip install -r requirements.txt
 python -m uvicorn conectafacil_api.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-O protótipo abre em `http://127.0.0.1:8000/`. A documentação interativa da API fica em `/docs`; os endpoints iniciais são `/api/health` e `/api/devices/suggest?q=...`.
+O protótipo abre em `http://127.0.0.1:8000/`. A documentação interativa da API fica em `/docs`; os endpoints iniciais são `/api/health` e `/api/devices/suggest?q=...`, que sugere celulares e serviços de streaming.
 
 Defina `CONECTAFACIL_DB_PATH` para mudar o arquivo SQLite. Sem a variável, o banco é criado em `Codigo/backend/data/conectafacil.sqlite3`.
 

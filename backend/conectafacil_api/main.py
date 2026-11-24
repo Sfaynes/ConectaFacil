@@ -23,7 +23,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(
     title="ConectaFácil IA",
-    description="API local para sugerir categorias e modelos de aparelhos.",
+    description="API local para sugerir celulares e aplicativos de streaming.",
     version="0.1.0",
     lifespan=lifespan,
 )

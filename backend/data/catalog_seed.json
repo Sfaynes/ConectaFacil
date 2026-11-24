@@ -48,39 +48,39 @@
     "aliases": ["poco", "android", "telefone xiaomi"]
   },
   {
-    "category": "TV",
-    "brand": "LG",
-    "model": "OLED",
-    "aliases": ["televisão", "smart tv", "tv lg"]
+    "category": "Streaming",
+    "brand": "Netflix",
+    "model": "",
+    "aliases": ["filmes", "séries", "assistir", "streaming"]
   },
   {
-    "category": "TV",
-    "brand": "LG",
-    "model": "QNED",
-    "aliases": ["televisão", "smart tv", "tv lg"]
+    "category": "Streaming",
+    "brand": "Globoplay",
+    "model": "",
+    "aliases": ["globo play", "filmes", "séries", "assistir", "streaming"]
   },
   {
-    "category": "TV",
-    "brand": "Samsung",
-    "model": "Crystal UHD",
-    "aliases": ["televisão", "smart tv", "tv samsung"]
+    "category": "Streaming",
+    "brand": "Prime Video",
+    "model": "",
+    "aliases": ["amazon prime video", "filmes", "séries", "assistir", "streaming"]
   },
   {
-    "category": "TV",
-    "brand": "Samsung",
-    "model": "QLED",
-    "aliases": ["televisão", "smart tv", "tv samsung"]
+    "category": "Streaming",
+    "brand": "Max",
+    "model": "",
+    "aliases": ["hbo max", "filmes", "séries", "assistir", "streaming"]
   },
   {
-    "category": "TV",
-    "brand": "Sony",
-    "model": "Bravia",
-    "aliases": ["televisão", "smart tv", "tv sony"]
+    "category": "Streaming",
+    "brand": "Disney+",
+    "model": "",
+    "aliases": ["disney plus", "filmes", "séries", "assistir", "streaming"]
   },
   {
-    "category": "TV",
-    "brand": "TCL",
-    "model": "QLED",
-    "aliases": ["televisão", "smart tv", "tv tcl"]
+    "category": "Streaming",
+    "brand": "YouTube",
+    "model": "",
+    "aliases": ["vídeos", "filmes", "séries", "assistir", "streaming"]
   }
 ]

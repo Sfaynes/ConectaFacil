@@ -12,10 +12,11 @@ from typing import Any, Iterator
 import sqlite_vec
 
 from .catalog import load_catalog
-from .vectorizer import VECTOR_DIMENSIONS, embed_text
+from .vectorizer import VECTOR_DIMENSIONS, embed_text, normalize_text
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DATABASE_PATH = BACKEND_ROOT / "data" / "conectafacil.sqlite3"
+ACTIVE_CATEGORIES = ("Celular", "Streaming")
 
 
 def database_path() -> Path:
@@ -85,6 +86,20 @@ def initialize_database() -> None:
             """
         )
 
+        obsolete_devices = connection.execute(
+            "SELECT id FROM devices WHERE category NOT IN (?, ?)",
+            ACTIVE_CATEGORIES,
+        ).fetchall()
+        for device in obsolete_devices:
+            connection.execute(
+                "DELETE FROM device_vectors WHERE rowid = ?",
+                (device["id"],),
+            )
+        connection.execute(
+            "DELETE FROM devices WHERE category NOT IN (?, ?)",
+            ACTIVE_CATEGORIES,
+        )
+
         for device in load_catalog():
             connection.execute(
                 """
@@ -134,19 +149,26 @@ def suggest_devices(query: str, limit: int = 6) -> list[dict[str, Any]]:
         ).fetchall()
 
     results = []
+    normalized_query = normalize_text(query)
     for row in matches:
         distance = float(row["distance"])
+        label = f"{row['brand']} {row['model']}".strip()
+        exact_name_match = normalized_query in {
+            normalize_text(row["brand"]),
+            normalize_text(row["model"]),
+            normalize_text(label),
+        }
         results.append(
             {
                 "id": row["id"],
                 "category": row["category"],
                 "brand": row["brand"],
                 "model": row["model"],
-                "label": f"{row['brand']} {row['model']}",
+                "label": label,
                 "source": row["source"],
                 "source_url": row["source_url"],
                 "distance": round(distance, 4),
-                "similarity": round(max(0.0, 1.0 - distance / 2.0), 4),
+                "similarity": 1.0 if exact_name_match else round(max(0.0, 1.0 - distance / 2.0), 4),
             }
         )
     return results
