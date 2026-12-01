@@ -24,6 +24,7 @@ const popularDevicesByType = {
 };
 
 const taskRankingStorageKey = "conectafacil.device-task-choices.v1";
+const customTasksStorageKey = "conectafacil.custom-tasks.v1";
 const deviceRankingStorageKey = "conectafacil.device-choices.v1";
 const voicePreferenceKey = "conectafacil.voice-muted.v1";
 const requestForm = document.querySelector("#request-form");
@@ -57,12 +58,12 @@ const brandField = document.querySelector("#brand-field");
 const brandLabel = document.querySelector("#brand-label");
 const brandSelect = document.querySelector("#brand-select");
 const otherBrandField = document.querySelector("#other-brand-field");
+const otherBrandLabel = document.querySelector("#other-brand-label");
 const otherBrandInput = document.querySelector("#other-brand-input");
 const modelField = document.querySelector("#model-field");
 const modelSelect = document.querySelector("#model-select");
 const otherModelField = document.querySelector("#other-model-field");
 const modelInput = document.querySelector("#model-input");
-const unknownDeviceButton = document.querySelector("#unknown-device");
 const photoPicker = document.querySelector("#photo-picker");
 const devicePhotoInput = document.querySelector("#device-photo");
 const photoPreview = document.querySelector("#photo-preview");
@@ -73,7 +74,6 @@ const searchVideoOption = document.querySelector("#search-video-option");
 const guidePanel = document.querySelector("#guide-panel");
 const guideProgress = document.querySelector("#guide-progress");
 const guideInstruction = document.querySelector("#guide-instruction");
-const guideSourceLink = document.querySelector("#guide-source-link");
 const previousGuideStepButton = document.querySelector("#previous-guide-step");
 const nextGuideStepButton = document.querySelector("#next-guide-step");
 const createVideoPanel = document.querySelector("#create-video-panel");
@@ -81,7 +81,6 @@ const generateVideoButton = document.querySelector("#generate-video");
 const videoGenerationStatus = document.querySelector("#video-generation-status");
 const generatedVideoArea = document.querySelector("#generated-video-area");
 const generatedVideo = document.querySelector("#generated-video");
-const videoDownloadLink = document.querySelector("#video-download-link");
 const confirmDeviceButton = document.querySelector("#confirm-device");
 
 let muted = readMutedPreference();
@@ -100,6 +99,8 @@ let autocompleteTimer = 0;
 let autocompleteRequestId = 0;
 let guideSteps = [];
 let guideStepIndex = 0;
+let videoGenerationId = 0;
+let customTasksReadFailed = false;
 
 const brandsByDeviceType = {
   "Celular": ["Apple", "Motorola", "Samsung", "Xiaomi"],
@@ -108,7 +109,7 @@ const brandsByDeviceType = {
 
 const modelsByDeviceType = {
   "Celular": {
-    Apple: ["iPhone SE", "iPhone (outra linha)"],
+    Apple: ["iPhone 17", "iPhone SE", "iPhone (outra linha)"],
     Motorola: ["Moto G", "Edge", "Razr"],
     Samsung: ["Galaxy A", "Galaxy S", "Galaxy M", "Galaxy Z"],
     Xiaomi: ["Redmi", "POCO", "Xiaomi (outra linha)"]
@@ -209,7 +210,7 @@ function readCurrentScreen() {
   } else if (activeScreen === "guide") {
     speak(guideInstruction.textContent);
   } else if (activeScreen === "create-video") {
-    speak("Crie um vídeo ilustrado e legendado com os passos selecionados. Ele será montado neste navegador e não terá narração gravada.");
+    speak("Crie um vídeo ilustrado com os passos selecionados.");
   } else {
     readWelcome();
   }
@@ -247,7 +248,6 @@ function showDeviceScreen(taskId) {
   brandField.hidden = false;
   brandLabel.textContent = isStreaming ? "Aplicativo" : "Marca";
   modelField.hidden = isStreaming;
-  unknownDeviceButton.hidden = isStreaming;
   confirmDeviceButton.textContent = isStreaming ? "Continuar" : "Confirmar celular";
   deviceTypeButtons.forEach((button) => {
     button.setAttribute("aria-pressed", String(button.dataset.deviceType === deviceType));
@@ -272,6 +272,25 @@ function speakDeviceScreen() {
 }
 
 function showWelcomeScreen() {
+  videoGenerationId += 1;
+  generateVideoButton.disabled = false;
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  if (generatedVideoUrl) {
+    generatedVideo.pause();
+    generatedVideo.removeAttribute("src");
+    generatedVideo.load();
+    URL.revokeObjectURL(generatedVideoUrl);
+    generatedVideoUrl = "";
+  }
+  generatedVideoArea.hidden = true;
+  videoGenerationStatus.textContent = "";
+  configurationRequestInput.value = "";
+  brandSelect.value = "";
+  modelSelect.value = "";
+  otherBrandInput.value = "";
+  modelInput.value = "";
+  unknownDevice = false;
+  clearPhoto();
   exploreScreen.hidden = true;
   configurationScreen.hidden = true;
   deviceScreen.hidden = true;
@@ -337,7 +356,6 @@ function showConfigurationForSuggestion(suggestion) {
     document.querySelector("#device-title").textContent = "Qual aplicativo?";
     brandLabel.textContent = "Aplicativo";
     modelField.hidden = true;
-    unknownDeviceButton.hidden = true;
     confirmDeviceButton.textContent = "Continuar";
     selectedTaskLabel.textContent = "Categoria: Filmes e séries";
     brandSelect.value = addSelectOption(brandSelect, suggestion.brand);
@@ -359,11 +377,15 @@ function showConfigurationForSuggestion(suggestion) {
 }
 
 function fillBrandOptions(deviceType) {
-  brandSelect.replaceChildren(new Option(deviceType === "Streaming" ? "Escolha o aplicativo" : "Escolha a marca", ""));
+  const isStreaming = deviceType === "Streaming";
+  brandSelect.replaceChildren(new Option(isStreaming ? "Escolha o aplicativo" : "Escolha a marca", ""));
+  otherBrandLabel.textContent = isStreaming ? "Qual aplicativo?" : "Qual marca?";
+  otherBrandInput.placeholder = isStreaming ? "Digite o nome do aplicativo" : "Digite a marca";
   for (const brand of brandsByDeviceType[deviceType] || []) {
     brandSelect.add(new Option(brand, brand));
   }
-  if (deviceType === "Streaming") {
+  if (isStreaming) {
+    brandSelect.add(new Option("Outro aplicativo", "other"));
     return;
   }
   brandSelect.add(new Option("Outra marca", "other"));
@@ -419,6 +441,13 @@ function getSelectedDeviceDetails() {
   };
 }
 
+function isIphone17() {
+  const { brand, model } = getSelectedDeviceDetails();
+  return selectedDeviceType === "Celular"
+    && normalizeText(brand) === "apple"
+    && normalizeText(model) === "iphone 17";
+}
+
 function getSelectedDeviceName() {
   const { brand, model } = getSelectedDeviceDetails();
   if (selectedDeviceType === "Streaming") {
@@ -461,16 +490,6 @@ function showSupportScreen() {
   readCurrentScreen();
 }
 
-function returnToConfigurationScreen() {
-  supportScreen.hidden = true;
-  configurationScreen.hidden = false;
-  activeScreen = "configuration";
-  statusMessage.textContent = "";
-  configurationDeviceLabel.textContent = getDeviceSummary();
-  document.querySelector("#configuration-title").focus();
-  readConfigurationScreen();
-}
-
 function returnToModelScreen() {
   configurationScreen.hidden = true;
   deviceScreen.hidden = false;
@@ -482,13 +501,23 @@ function returnToModelScreen() {
 }
 
 function getGuideSteps() {
+  if (selectedTask === "install-app") {
+    return [
+      "Na tela de início, abra a App Store.",
+      "Toque em Buscar e digite o nome do aplicativo.",
+      "Escolha o aplicativo e confira o preço. Se for gratuito, toque em Obter.",
+      "Se solicitado, pressione duas vezes o botão lateral e confirme com Face ID ou senha.",
+      "Quando o download terminar, toque em Abrir."
+    ];
+  }
   if (selectedTask === "custom") {
     if (selectedDeviceType === "Streaming") {
+      const { brand } = getSelectedDeviceDetails();
       return [
-        `Abra o aplicativo ${brandSelect.value || "de filmes e séries"} no aparelho em que você assiste.`,
+        `Abra o aplicativo ${brand || "de filmes e séries"} no aparelho em que você assiste.`,
         `Procure uma opção relacionada a "${customTaskTitle}" no aplicativo.`,
         "Confira as informações antes de confirmar. Os nomes dos menus podem variar conforme a versão.",
-        `Se não encontrar, consulte a ajuda oficial do ${brandSelect.value || "aplicativo"}.`
+        `Se não encontrar, consulte a ajuda oficial do ${brand || "aplicativo"}.`
       ];
     }
     return [
@@ -590,15 +619,6 @@ function renderGuideStep() {
   const stepCount = guideSteps.length;
   guideProgress.textContent = `Passo ${guideStepIndex + 1} de ${stepCount}`;
   guideInstruction.textContent = guideSteps[guideStepIndex];
-  const source = getGuideSource();
-  guideSourceLink.hidden = !source;
-  if (source) {
-    guideSourceLink.href = source.url;
-    guideSourceLink.textContent = `Fonte oficial: ${source.label}`;
-  } else {
-    guideSourceLink.removeAttribute("href");
-    guideSourceLink.textContent = "";
-  }
   previousGuideStepButton.disabled = guideStepIndex === 0;
   nextGuideStepButton.textContent = guideStepIndex === stepCount - 1
     ? "Concluir"
@@ -683,7 +703,9 @@ function renderDeviceSuggestions(results) {
     const label = document.createElement("strong");
     label.textContent = result.label;
     const category = document.createElement("span");
-    category.textContent = getCategoryLabel(result.category);
+    category.textContent = result.source === "Informado por usuário (não verificado)"
+      ? `${getCategoryLabel(result.category)} · Informado por usuário, não verificado`
+      : getCategoryLabel(result.category);
     const copy = document.createElement("span");
     copy.className = "autocomplete-copy";
     copy.append(label, category);
@@ -759,7 +781,6 @@ function applyDeviceSuggestion(suggestion) {
   brandField.hidden = false;
   brandLabel.textContent = "Marca";
   modelField.hidden = false;
-  unknownDeviceButton.hidden = false;
   confirmDeviceButton.textContent = "Confirmar celular";
   deviceTypeButtons.forEach((button) => {
     button.setAttribute("aria-pressed", String(button.dataset.deviceType === deviceType));
@@ -781,58 +802,223 @@ function applyDeviceSuggestion(suggestion) {
 function drawVideoSlide(context, width, height, index, total, instruction) {
   context.fillStyle = "#f4f7f5";
   context.fillRect(0, 0, width, height);
-
   context.fillStyle = "#214f43";
-  context.fillRect(0, 0, width, 112);
+  context.fillRect(0, 0, width, 100);
   context.fillStyle = "#ffffff";
   context.font = "700 36px Arial";
-  context.fillText("ConectaFácil IA", 64, 70);
+  context.fillText("ConectaFácil IA", 50, 64);
 
-  context.fillStyle = "#596a63";
-  context.font = "24px Arial";
-  context.fillText(getDeviceSummary(), 64, 150, width - 128);
+  context.fillStyle = "#1c2b29";
+  context.fillRect(65, 130, 365, 510);
+  context.fillStyle = "#ffffff";
+  context.fillRect(79, 145, 337, 480);
+  context.fillStyle = "#1c2b29";
+  context.font = "700 17px Arial";
+  context.fillText("EXEMPLO DE TELA", 103, 180);
+
+  const text = normalizeText(instruction);
+  let heading = getSelectedTaskTitle();
+  let detail = instruction;
+  let control = "instruction";
+  if (selectedTask === "wifi") {
+    heading = "Wi-Fi";
+    if (text.includes("senha")) {
+      detail = "Senha da rede";
+      control = "password";
+    } else if (text.includes("rede") && (text.includes("nome") || text.includes("selecione"))) {
+      detail = "Sua rede";
+      control = "row";
+    } else if (text.includes("ative") || text.includes("ligue")) {
+      detail = "Wi-Fi";
+      control = "switch";
+    } else {
+      detail = text.includes("ajustes") ? "Ajustes"
+        : text.includes("configuracoes") ? "Configurações"
+          : text.includes("conexoes") ? "Conexões" : "Wi-Fi";
+      control = "row";
+    }
+  } else if (selectedTask === "bluetooth") {
+    heading = "Bluetooth";
+    detail = text.includes("parear") ? "Parear dispositivo"
+      : text.includes("configuracoes") ? "Configurações"
+        : text.includes("dispositivos conectados") ? "Dispositivos conectados" : "Bluetooth";
+    control = text.includes("ative") ? "switch" : "row";
+  } else if (selectedTask === "brightness" || selectedTask === "text-size") {
+    heading = selectedTask === "brightness" ? "Brilho" : "Tamanho do texto";
+    detail = text.includes("ajustes") ? "Ajustes"
+      : text.includes("configuracoes") ? "Configurações"
+        : text.includes("tela e brilho") ? "Tela e Brilho"
+          : text.includes("visor") ? "Visor" : heading;
+    control = /\b(ajuste|mova|aumente|arraste|controle)\b/.test(text) ? "slider" : "row";
+  }
+
+  context.fillStyle = "#23332f";
+  context.font = "700 25px Arial";
+  context.fillText(heading, 102, 235, 290);
+  context.fillStyle = "#eef3f1";
+  context.fillRect(101, 265, 293, control === "instruction" ? 205 : 105);
+  context.fillStyle = "#23332f";
+  context.font = "700 20px Arial";
+  if (control === "instruction") {
+    drawWrappedVideoText(context, detail, 118, 300, 260, 28);
+  } else {
+    context.fillText(detail, 118, 305, 260);
+  }
+  if (control === "switch") {
+    context.fillStyle = "#3d9970";
+    context.fillRect(305, 318, 64, 28);
+    context.fillStyle = "#ffffff";
+    context.beginPath();
+    context.arc(354, 332, 10, 0, Math.PI * 2);
+    context.fill();
+  } else if (control === "slider") {
+    context.fillStyle = "#a9c2b5";
+    context.fillRect(120, 330, 245, 8);
+    context.fillStyle = "#287455";
+    context.beginPath();
+    context.arc(290, 334, 13, 0, Math.PI * 2);
+    context.fill();
+  } else if (control === "password") {
+    context.font = "24px Arial";
+    context.fillText("••••••••", 118, 346);
+  } else if (control === "row") {
+    context.font = "700 28px Arial";
+    context.fillText("›", 360, 312);
+  }
+  context.strokeStyle = "#df7700";
+  context.lineWidth = 5;
+  context.strokeRect(101, 265, 293, control === "instruction" ? 205 : 105);
+
   context.fillStyle = "#557d67";
   context.font = "700 26px Arial";
-  context.fillText(`PASSO ${index + 1} DE ${total}`, 64, 180);
+  context.fillText(`PASSO ${index + 1} DE ${total}`, 485, 175);
+  context.fillStyle = "#596a63";
+  context.font = "22px Arial";
+  context.fillText(getDeviceSummary(), 485, 215, width - 535);
   context.fillStyle = "#193d34";
-  context.font = "700 42px Arial";
-  context.fillText(getSelectedTaskTitle(), 64, 238, width - 128);
-
-  context.fillStyle = "#d7e8dd";
-  context.beginPath();
-  context.arc(width / 2, 390, 88, 0, Math.PI * 2);
-  context.fill();
-  context.fillStyle = "#214f43";
-  context.textAlign = "center";
-  context.font = "700 58px Arial";
-  context.fillText(selectedTask === "wifi" ? "Wi-Fi" : "Aa", width / 2, 410);
-  context.textAlign = "start";
-
-  context.fillStyle = "#ffffff";
-  context.fillRect(48, 490, width - 96, 170);
-  context.fillStyle = "#23332f";
   context.font = "700 34px Arial";
-  const words = instruction.split(/\s+/);
-  const lines = [];
+  context.fillText(getSelectedTaskTitle(), 485, 265, width - 535);
+  context.font = "32px Arial";
+  drawWrappedVideoText(context, instruction, 485, 330, width - 535, 46);
+  context.fillStyle = "#596a63";
+  context.font = "22px Arial";
+  context.fillText("Tela ilustrativa: a aparência pode variar.", 485, 625);
+}
+
+function drawWrappedVideoText(context, text, x, y, maxWidth, lineHeight) {
   let line = "";
-  for (const word of words) {
+  for (const word of text.split(/\s+/)) {
     const candidate = line ? `${line} ${word}` : word;
-    if (context.measureText(candidate).width > width - 160 && line) {
-      lines.push(line);
+    if (line && context.measureText(candidate).width > maxWidth) {
+      context.fillText(line, x, y, maxWidth);
+      y += lineHeight;
       line = word;
     } else {
       line = candidate;
     }
   }
-  if (line) {
-    lines.push(line);
+  if (line) context.fillText(line, x, y, maxWidth);
+}
+
+function drawIphoneInstallSlide(context, width, height, index, total, instruction) {
+  context.fillStyle = "#f4f7f5";
+  context.fillRect(0, 0, width, height);
+  context.fillStyle = "#214f43";
+  context.fillRect(0, 0, width, 100);
+  context.fillStyle = "#ffffff";
+  context.font = "700 36px Arial";
+  context.fillText("ConectaFácil IA", 50, 64);
+
+  // A simplified illustration, not a screenshot or a replica of the device.
+  context.fillStyle = "#1c2b29";
+  context.fillRect(65, 130, 365, 510);
+  context.fillStyle = index === 0 ? "#dce9f7" : "#ffffff";
+  context.fillRect(79, 145, 337, 480);
+  context.fillStyle = "#1c2b29";
+  context.fillRect(190, 151, 110, 14);
+  context.font = "700 16px Arial";
+  context.fillText("9:41", 100, 175);
+
+  const highlight = (x, y, w, h) => {
+    context.strokeStyle = "#df7700";
+    context.lineWidth = 6;
+    context.strokeRect(x, y, w, h);
+  };
+  const button = (label, x, y, buttonWidth) => {
+    context.fillStyle = "#e5f1ff";
+    context.fillRect(x, y, buttonWidth, 48);
+    context.fillStyle = "#075eb8";
+    context.font = "700 21px Arial";
+    context.fillText(label, x + 12, y + 31);
+  };
+
+  if (index === 0) {
+    context.fillStyle = "#185bb5";
+    context.fillRect(113, 226, 110, 110);
+    context.fillStyle = "#ffffff";
+    context.font = "700 32px Arial";
+    context.fillText("App", 134, 275);
+    context.font = "700 24px Arial";
+    context.fillText("Store", 136, 307);
+    context.fillStyle = "#23332f";
+    context.font = "700 21px Arial";
+    context.fillText("App Store", 113, 369);
+    highlight(106, 219, 124, 124);
+  } else {
+    context.fillStyle = "#26362f";
+    context.font = "700 30px Arial";
+    context.fillText(index === 1 ? "Buscar" : "App Store", 100, 215);
+    context.fillStyle = "#edf0f3";
+    context.fillRect(100, 238, 295, 52);
+    context.fillStyle = "#50615a";
+    context.font = "20px Arial";
+    context.fillText(index === 1 ? "Nome do aplicativo" : "Aplicativo exemplo", 114, 271);
+    if (index === 1) {
+      highlight(96, 234, 303, 60);
+      context.font = "20px Arial";
+      context.fillText("Digite o nome e procure.", 101, 335);
+      button("Buscar", 273, 540, 110);
+    } else {
+      context.fillStyle = "#6b9fbb";
+      context.fillRect(105, 320, 72, 72);
+      context.fillStyle = "#ffffff";
+      context.font = "700 20px Arial";
+      context.fillText("App", 122, 363);
+      context.fillStyle = "#23332f";
+      context.font = "700 20px Arial";
+      context.fillText("Aplicativo", 190, 342);
+      context.font = "18px Arial";
+      context.fillText("exemplo", 190, 366);
+      button(index === 4 ? "Abrir" : "Obter", 277, 335, 100);
+      if (index === 2 || index === 4) {
+        highlight(273, 331, 108, 56);
+      }
+      if (index === 3) {
+        context.fillStyle = "#f3f5f5";
+        context.fillRect(100, 417, 295, 160);
+        context.fillStyle = "#23332f";
+        context.font = "700 19px Arial";
+        context.fillText("Confirmar instalação", 120, 454);
+        context.font = "18px Arial";
+        context.fillText("Botão lateral: 2 toques", 120, 488);
+        context.fillText("Face ID ou senha", 120, 513);
+        highlight(96, 413, 303, 168);
+      }
+    }
   }
-  lines.slice(0, 3).forEach((text, lineIndex) => {
-    context.fillText(text, 80, 550 + lineIndex * 42);
-  });
+
+  context.fillStyle = "#557d67";
+  context.font = "700 26px Arial";
+  context.fillText(`PASSO ${index + 1} DE ${total}`, 485, 175);
+  context.fillStyle = "#193d34";
+  context.font = "700 36px Arial";
+  context.fillText("Baixar um aplicativo", 485, 235);
+  context.font = "32px Arial";
+  drawWrappedVideoText(context, instruction, 485, 310, width - 540, 46);
   context.fillStyle = "#596a63";
-  context.font = "20px Arial";
-  context.fillText("Cena ilustrativa", 80, 695);
+  context.font = "22px Arial";
+  context.fillText("Telas ilustrativas: a aparência pode variar.", 485, 590);
+  context.fillText("Nunca compartilhe sua senha.", 485, 625);
 }
 
 function getVideoFormat() {
@@ -840,12 +1026,71 @@ function getVideoFormat() {
     return { mimeType: "", extension: "webm" };
   }
   const formats = [
-    { mimeType: "video/mp4", extension: "mp4" },
-    { mimeType: "video/webm;codecs=vp8", extension: "webm" },
-    { mimeType: "video/webm", extension: "webm" }
+    { mimeType: "video/webm;codecs=vp8,opus", extension: "webm" },
+    { mimeType: "video/webm", extension: "webm" },
+    { mimeType: "video/mp4", extension: "mp4" }
   ];
   return formats.find((format) => MediaRecorder.isTypeSupported(format.mimeType))
     || { mimeType: "", extension: "webm" };
+}
+
+async function createAiVideoAssets() {
+  const baseSteps = getGuideSteps();
+  const device = getSelectedDeviceDetails();
+  const illustratedInstall = isIphone17() && selectedTask === "install-app";
+  let steps = baseSteps;
+  let scriptSource = "roteiros revisados";
+
+  if (!illustratedInstall) {
+    try {
+      const scriptResponse = await fetch("/api/ai/script", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          task: getSelectedTaskTitle(),
+          device_type: selectedDeviceType,
+          brand: device.brand,
+          model: device.model,
+          steps: baseSteps
+        })
+      });
+      if (scriptResponse.ok) {
+        const scriptData = await scriptResponse.json();
+        if (Array.isArray(scriptData.steps) && scriptData.steps.length) {
+          steps = scriptData.steps;
+          scriptSource = scriptData.source === "ollama"
+            ? "modelo IA local"
+            : "roteiros revisados";
+        }
+      }
+    } catch (error) {
+      // The reviewed local steps remain available if the API is temporarily unavailable.
+    }
+  }
+
+  let plan = null;
+  try {
+    const planResponse = await fetch("/api/media/video-plan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        task: getSelectedTaskTitle(),
+        script: steps
+      })
+    });
+    if (planResponse.ok) {
+      plan = await planResponse.json();
+    }
+  } catch (error) {
+    // The browser can still assemble a local video from the fallback scene duration.
+  }
+
+  return {
+    steps,
+    scriptSource,
+    plan,
+    illustratedInstall
+  };
 }
 
 async function generateLocalVideo() {
@@ -865,16 +1110,56 @@ async function generateLocalVideo() {
   }
 
   generateVideoButton.disabled = true;
+  const generationId = ++videoGenerationId;
   generatedVideoArea.hidden = true;
-  videoGenerationStatus.textContent = "Montando vídeo com os passos selecionados...";
-  speak("Montando um vídeo legendado com os passos. A narração não será incluída no arquivo.");
-  const stream = canvas.captureStream(2);
-  const videoFormat = getVideoFormat();
+  videoGenerationStatus.textContent = "Preparando roteiro pela API...";
+  let audioContext;
+  let stream;
   let recorder;
   let recordingError = null;
   const chunks = [];
 
   try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) {
+      throw new Error("Este navegador não permite gravar narração.");
+    }
+    audioContext = new AudioContextClass();
+    await audioContext.resume();
+    if (audioContext.state !== "running") {
+      throw new Error("Não foi possível ativar o áudio do navegador.");
+    }
+
+    const assets = await createAiVideoAssets();
+    if (generationId !== videoGenerationId) return;
+    const scenes = assets.plan?.scenes || assets.steps.map((caption, index) => ({
+      scene: index + 1,
+      caption,
+      narration: caption,
+      duration_seconds: 3.2
+    }));
+    const narrationBuffers = [];
+    for (let index = 0; index < scenes.length; index += 1) {
+      if (generationId !== videoGenerationId) return;
+      videoGenerationStatus.textContent = `Preparando narração: passo ${index + 1} de ${scenes.length}.`;
+      const response = await fetch("/api/media/narration", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: scenes[index].narration || scenes[index].caption })
+      });
+      if (!response.ok) {
+        throw new Error(response.status === 429
+          ? "A voz está ocupada."
+          : "Não foi possível preparar a narração.");
+      }
+      narrationBuffers.push(await audioContext.decodeAudioData(await response.arrayBuffer()));
+    }
+    if (generationId !== videoGenerationId) return;
+
+    const audioDestination = audioContext.createMediaStreamDestination();
+    stream = canvas.captureStream(2);
+    audioDestination.stream.getAudioTracks().forEach((track) => stream.addTrack(track));
+    const videoFormat = getVideoFormat();
     recorder = new MediaRecorder(stream, videoFormat.mimeType ? { mimeType: videoFormat.mimeType } : undefined);
     const recordingFinished = new Promise((resolve) => {
       recorder.addEventListener("dataavailable", (event) => {
@@ -890,17 +1175,43 @@ async function generateLocalVideo() {
       }, { once: true });
     });
 
-    const steps = getGuideSteps();
     recorder.start();
-    for (let index = 0; index < steps.length; index += 1) {
-      drawVideoSlide(context, canvas.width, canvas.height, index, steps.length, steps[index]);
-      videoGenerationStatus.textContent = `Criando vídeo: passo ${index + 1} de ${steps.length}.`;
-      speak(steps[index]);
-      await new Promise((resolve) => window.setTimeout(resolve, 2200));
+    for (let index = 0; index < scenes.length; index += 1) {
+      if (generationId !== videoGenerationId) return;
+      const scene = scenes[index];
+      const drawScene = () => {
+        if (assets.illustratedInstall) {
+          drawIphoneInstallSlide(context, canvas.width, canvas.height, index, scenes.length, scene.caption);
+        } else {
+          drawVideoSlide(context, canvas.width, canvas.height, index, scenes.length, scene.caption);
+        }
+      };
+      drawScene();
+      videoGenerationStatus.textContent = `Criando vídeo: passo ${index + 1} de ${scenes.length}.`;
+      const source = audioContext.createBufferSource();
+      source.buffer = narrationBuffers[index];
+      source.connect(audioDestination);
+      source.start(audioContext.currentTime + 0.1);
+      const durationSeconds = Math.max(
+        narrationBuffers[index].duration + 0.6,
+        assets.illustratedInstall ? 7 : scene.duration_seconds || 3.2
+      );
+      const redrawTimer = window.setInterval(drawScene, 250);
+      try {
+        await new Promise((resolve) => window.setTimeout(
+          resolve,
+          Math.ceil(durationSeconds * 1000)
+        ));
+      } finally {
+        window.clearInterval(redrawTimer);
+        source.disconnect();
+      }
     }
+    if (generationId !== videoGenerationId) return;
     recorder.stop();
 
     const blob = await recordingFinished;
+    if (generationId !== videoGenerationId) return;
     if (recordingError) {
       throw recordingError;
     }
@@ -914,19 +1225,53 @@ async function generateLocalVideo() {
     generatedVideoUrl = URL.createObjectURL(blob);
     generatedVideo.src = generatedVideoUrl;
     generatedVideo.load();
-    videoDownloadLink.href = generatedVideoUrl;
-    videoDownloadLink.download = `conectafacil-${selectedTask}.${videoFormat.extension}`;
+    await new Promise((resolve, reject) => {
+      const timeout = window.setTimeout(() => {
+        cleanup();
+        reject(new Error("O navegador não conseguiu abrir o vídeo."));
+      }, 15000);
+      const cleanup = () => {
+        window.clearTimeout(timeout);
+        generatedVideo.removeEventListener("loadedmetadata", onLoaded);
+        generatedVideo.removeEventListener("error", onError);
+      };
+      const onLoaded = () => {
+        cleanup();
+        if (!generatedVideo.videoWidth || !generatedVideo.videoHeight) {
+          reject(new Error("O arquivo não contém imagens de vídeo."));
+        } else {
+          resolve();
+        }
+      };
+      const onError = () => {
+        cleanup();
+        reject(new Error("O navegador não conseguiu reproduzir o vídeo."));
+      };
+      generatedVideo.addEventListener("loadedmetadata", onLoaded);
+      generatedVideo.addEventListener("error", onError);
+    });
+    if (generationId !== videoGenerationId) return;
     generatedVideoArea.hidden = false;
-    const durationSeconds = Math.round(steps.length * 2.2);
-    videoGenerationStatus.textContent = `Vídeo ${videoFormat.extension.toUpperCase()} criado (${durationSeconds} segundos). Você pode assistir ou baixar.`;
+    videoGenerationStatus.textContent = "";
   } catch (error) {
-    videoGenerationStatus.textContent = "Não foi possível gerar o vídeo. Tente novamente ou use o guia passo a passo.";
+    if (generationId !== videoGenerationId) return;
+    console.error("Erro ao gerar o vídeo.", error);
+    if (generatedVideoUrl) {
+      generatedVideo.removeAttribute("src");
+      generatedVideo.load();
+      URL.revokeObjectURL(generatedVideoUrl);
+      generatedVideoUrl = "";
+    }
+    videoGenerationStatus.textContent = error instanceof Error
+      ? `${error.message} Tente novamente ou use o guia passo a passo.`
+      : "Não foi possível gerar o vídeo. Tente novamente ou use o guia passo a passo.";
   } finally {
     if (recorder && recorder.state === "recording") {
       recorder.stop();
     }
-    stream.getTracks().forEach((track) => track.stop());
-    generateVideoButton.disabled = false;
+    if (stream) stream.getTracks().forEach((track) => track.stop());
+    if (audioContext) await audioContext.close();
+    if (generationId === videoGenerationId) generateVideoButton.disabled = false;
   }
 }
 
@@ -974,8 +1319,45 @@ function getCurrentTaskRankingKey() {
   });
 }
 
+function readCustomTasks() {
+  customTasksReadFailed = false;
+  try {
+    const stored = JSON.parse(localStorage.getItem(customTasksStorageKey) || "{}");
+    if (!stored || typeof stored !== "object" || Array.isArray(stored)) {
+      throw new TypeError("Formato inválido para consultas locais.");
+    }
+    const tasks = stored[getCurrentTaskRankingKey()] || [];
+    if (!Array.isArray(tasks) || !tasks.every((task) => typeof task === "string")) {
+      throw new TypeError("Formato inválido para consultas deste aparelho.");
+    }
+    return tasks;
+  } catch (error) {
+    customTasksReadFailed = true;
+    return [];
+  }
+}
+
+function recordCustomTask(title) {
+  const tasks = readCustomTasks();
+  if (customTasksReadFailed) return false;
+  try {
+    const stored = JSON.parse(localStorage.getItem(customTasksStorageKey) || "{}");
+    if (!tasks.some((task) => normalizeText(task) === normalizeText(title))) {
+      tasks.push(title);
+    }
+    stored[getCurrentTaskRankingKey()] = tasks;
+    localStorage.setItem(customTasksStorageKey, JSON.stringify(stored));
+    return true;
+  } catch (error) {
+    return false;
+  }
+}
+
 function getRecommendedTaskIds() {
   if (selectedDeviceType === "Celular") {
+    if (isIphone17()) {
+      return ["install-app", "wifi", "text-size", "brightness"];
+    }
     return brandSelect.value === "Apple"
       ? ["wifi", "text-size", "brightness"]
       : window.conectafacilKnowledgeBase.recommendedTaskIds;
@@ -984,11 +1366,13 @@ function getRecommendedTaskIds() {
 }
 
 function getGuideSource() {
-  if (selectedDeviceType !== "Celular" || brandSelect.value === "Apple") {
+  if (selectedDeviceType !== "Celular") {
     return null;
   }
   const sources = taskCatalog[selectedTask]?.sources;
-  return sources?.[brandSelect.value] || sources?.android || null;
+  return sources?.[brandSelect.value]
+    || (brandSelect.value === "Apple" ? null : sources?.android)
+    || null;
 }
 
 function renderPopularTasks() {
@@ -996,7 +1380,12 @@ function renderPopularTasks() {
   const taskIds = getRecommendedTaskIds();
   const taskOptions = [
     ...taskIds.map((taskId) => ({ ...taskCatalog[taskId], taskId })),
-    ...(additionalRecommendationsByDeviceType[selectedDeviceType] || [])
+    ...(additionalRecommendationsByDeviceType[selectedDeviceType] || []),
+    ...readCustomTasks().map((title) => ({
+      title,
+      description: "Consulta salva neste navegador",
+      icon: "↻"
+    }))
   ];
   const deviceName = getSelectedDeviceName();
   const sortedTasks = taskOptions.sort((first, second) => {
@@ -1006,7 +1395,7 @@ function renderPopularTasks() {
   popularTitle.textContent = deviceName
     ? `Mais usados para ${deviceName}`
     : "Mais usados";
-  popularHint.textContent = taskRankingReadFailed
+  popularHint.textContent = taskRankingReadFailed || customTasksReadFailed
     ? "O histórico local deste aparelho não está disponível."
     : "";
 
@@ -1154,6 +1543,26 @@ function recordDeviceChoice() {
   }
 }
 
+async function registerSelectedDevice() {
+  const { brand, model } = getSelectedDeviceDetails();
+  if (!brand || brand === "unknown"
+      || (selectedDeviceType === "Celular" && (!model || model === "unknown"))) {
+    return true;
+  }
+  try {
+    const response = await fetch("/api/devices", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ category: selectedDeviceType, brand, model })
+    });
+    if (!response.ok) throw new Error(`Catálogo respondeu ${response.status}.`);
+    return true;
+  } catch (error) {
+    console.error("Não foi possível registrar o aparelho no catálogo.", error);
+    return false;
+  }
+}
+
 function recordTaskChoice(taskId) {
   try {
     const stored = JSON.parse(localStorage.getItem(taskRankingStorageKey) || "{}");
@@ -1218,10 +1627,19 @@ function chooseCustomTask(taskTitle) {
   if (!title) {
     return;
   }
+  const normalizedTitle = normalizeText(title);
+  if (isIphone17()
+      && /\b(baixar|instalar|download)\b/.test(normalizedTitle)
+      && /\b(app|aplicativo|aplicativos|apps)\b/.test(normalizedTitle)) {
+    chooseTask("install-app");
+    return;
+  }
   selectedTask = "custom";
   customTaskTitle = title;
   configurationRequestInput.value = title;
+  const saved = recordCustomTask(title);
   showSupportScreen();
+  if (!saved) statusMessage.textContent = "Consulta recebida, mas não foi possível guardá-la neste navegador.";
 }
 
 requestInput.addEventListener("input", () => {
@@ -1296,19 +1714,6 @@ modelSelect.addEventListener("change", () => {
   updatePhotoPicker();
 });
 
-unknownDeviceButton.addEventListener("click", () => {
-  unknownDevice = true;
-  if (!brandSelect.value) {
-    brandSelect.value = "unknown";
-    fillModelOptions("unknown");
-  }
-  if (!modelSelect.value) {
-    modelSelect.value = "unknown";
-  }
-  updatePhotoPicker();
-  speak("Você pode escolher uma foto do aparelho. A foto ficará apenas neste navegador.");
-});
-
 devicePhotoInput.addEventListener("change", () => {
   const [file] = devicePhotoInput.files;
   if (!file) {
@@ -1336,7 +1741,7 @@ removePhotoButton.addEventListener("click", () => {
   statusMessage.textContent = "Foto removida.";
 });
 
-confirmDeviceButton.addEventListener("click", () => {
+confirmDeviceButton.addEventListener("click", async () => {
   if (!selectedDeviceType) {
     statusMessage.textContent = "Escolha Celular ou Filmes e séries.";
     deviceTypeButtons[0].focus();
@@ -1345,39 +1750,47 @@ confirmDeviceButton.addEventListener("click", () => {
   if (!brandSelect.value) {
     statusMessage.textContent = selectedDeviceType === "Streaming"
       ? "Escolha o aplicativo."
-      : "Escolha a marca ou toque em “Não sei a marca ou o modelo”.";
+      : "Escolha a marca ou selecione “Não sei”.";
     brandSelect.focus();
     return;
   }
-  if (selectedDeviceType === "Streaming") {
-    const selectionRecorded = recordDeviceChoice();
-    deviceConfirmed = true;
-    showConfigurationScreen(selectionRecorded
-      ? ""
-      : "Aplicativo selecionado, mas não foi possível atualizar a ordem dos mais buscados.");
-    return;
-  }
   if (brandSelect.value === "other" && !otherBrandInput.value.trim() && !unknownDevice) {
-    statusMessage.textContent = "Digite a marca do aparelho ou escolha “Não sei a marca ou o modelo”.";
+    statusMessage.textContent = selectedDeviceType === "Streaming"
+      ? "Digite o nome do aplicativo."
+      : "Digite a marca do aparelho ou selecione “Não sei”.";
     otherBrandInput.focus();
     return;
   }
-  if (brandSelect.value !== "unknown" && !modelSelect.value && !unknownDevice) {
-    statusMessage.textContent = "Escolha o modelo ou toque em “Não sei a marca ou o modelo”.";
+  if (selectedDeviceType !== "Streaming" && brandSelect.value !== "unknown" && !modelSelect.value && !unknownDevice) {
+    statusMessage.textContent = "Escolha o modelo ou selecione “Não sei”.";
     modelSelect.focus();
     return;
   }
-  if (modelSelect.value === "other" && !modelInput.value.trim() && !unknownDevice) {
-    statusMessage.textContent = "Digite o modelo ou escolha “Não sei a marca ou o modelo”.";
+  if (selectedDeviceType !== "Streaming" && modelSelect.value === "other" && !modelInput.value.trim() && !unknownDevice) {
+    statusMessage.textContent = "Digite o modelo ou selecione “Não sei”.";
     modelInput.focus();
     return;
   }
 
   const deviceRecorded = recordDeviceChoice();
+  const selectedCategory = selectedDeviceType;
+  const selectedDetails = getSelectedDeviceDetails();
+  confirmDeviceButton.disabled = true;
+  statusMessage.textContent = "Atualizando o catálogo de aparelhos...";
+  const catalogRecorded = await registerSelectedDevice();
+  confirmDeviceButton.disabled = false;
+  const currentDetails = getSelectedDeviceDetails();
+  if (activeScreen !== "device"
+      || selectedCategory !== selectedDeviceType
+      || selectedDetails.brand !== currentDetails.brand
+      || selectedDetails.model !== currentDetails.model) return;
   deviceConfirmed = true;
-  showConfigurationScreen(deviceRecorded
-    ? ""
-    : "Aparelho confirmado, mas não foi possível atualizar a ordem dos mais buscados.");
+  const message = !catalogRecorded
+    ? "Seleção confirmada, mas não foi possível atualizar o catálogo de aparelhos."
+    : !deviceRecorded
+      ? "Seleção confirmada, mas não foi possível atualizar a ordem dos mais buscados."
+      : "";
+  showConfigurationScreen(message);
 });
 
 document.querySelector("#back-to-welcome").addEventListener("click", showWelcomeScreen);
@@ -1387,7 +1800,7 @@ document.querySelector("#back-to-explore").addEventListener("click", () => {
   showExploreScreen();
 });
 document.querySelector("#back-to-model").addEventListener("click", returnToModelScreen);
-document.querySelector("#back-to-configuration").addEventListener("click", returnToConfigurationScreen);
+document.querySelector("#new-consultation").addEventListener("click", showWelcomeScreen);
 document.querySelector("#guide-option").addEventListener("click", showGuide);
 document.querySelector("#create-video-option").addEventListener("click", showVideoCreationPreview);
 generateVideoButton.addEventListener("click", generateLocalVideo);

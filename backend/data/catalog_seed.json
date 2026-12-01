@@ -13,6 +13,12 @@
   },
   {
     "category": "Celular",
+    "brand": "Apple",
+    "model": "iPhone 17",
+    "aliases": ["iphone", "ios", "telefone apple"]
+  },
+  {
+    "category": "Celular",
     "brand": "Motorola",
     "model": "Moto G",
     "aliases": ["motorola moto g", "android", "telefone motorola"]

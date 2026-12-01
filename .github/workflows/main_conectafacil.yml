@@ -17,6 +17,15 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Download verified Portuguese voice
+        run: |
+          mkdir -p backend/data/voices
+          base="https://huggingface.co/rhasspy/piper-voices/resolve/a2a2ad2739cb8a08e4fca97d6d08cd635d8333b7/pt/pt_BR/faber/medium"
+          curl --fail --location --retry 2 -o backend/data/voices/pt_BR-faber-medium.onnx "$base/pt_BR-faber-medium.onnx"
+          curl --fail --location --retry 2 -o backend/data/voices/pt_BR-faber-medium.onnx.json "$base/pt_BR-faber-medium.onnx.json"
+          echo "75e913eb463db0b6ac7ddf68d3e4c9ac19ace36dc3b710a81039b448352b8ffc  backend/data/voices/pt_BR-faber-medium.onnx" | sha256sum -c -
+          test "$(git hash-object backend/data/voices/pt_BR-faber-medium.onnx.json)" = "238649bcd3d1329f12cd03afb6dbe9986d9480a6"
+
       - name: Package application
         run: zip -r release.zip backend frontend requirements.txt
 

@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#f4f7f5">
   <title>ConectaFácil IA - Boas-vindas</title>
   <link rel="stylesheet" href="./styles.css?v=20261123">
-  <script src="./knowledge-base.js?v=20261123" defer></script>
-  <script src="./app.js?v=20261123" defer></script>
+  <script src="./knowledge-base.js?v=20261130" defer></script>
+  <script src="./app.js?v=20261130-12" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -129,8 +129,8 @@
             </select>
           </div>
           <div class="device-field" id="other-brand-field" hidden>
-            <label for="other-brand-input">Qual marca?</label>
-            <input id="other-brand-input" type="text" autocomplete="off" placeholder="Digite a marca">
+            <label id="other-brand-label" for="other-brand-input">Qual marca?</label>
+            <input id="other-brand-input" type="text" maxlength="80" autocomplete="off" placeholder="Digite a marca">
           </div>
           <div class="device-field" id="model-field" hidden>
             <label for="model-select">Modelo</label>
@@ -144,7 +144,6 @@
           </div>
         </div>
         <button class="continue-button device-continue" id="confirm-device" type="button">Continuar</button>
-        <button class="photo-choice-button" id="unknown-device" type="button">Não sei a marca ou o modelo</button>
         <div class="photo-picker" id="photo-picker" hidden>
           <label class="photo-button" for="device-photo">Escolher uma foto</label>
           <input class="sr-only" id="device-photo" type="file" accept="image/*">
@@ -157,7 +156,7 @@
     </section>
 
     <section class="support-screen" id="support-screen" aria-labelledby="support-title" hidden>
-      <button class="back-button" id="back-to-configuration" type="button">‹ Voltar</button>
+      <button class="back-button" id="new-consultation" type="button">Nova consulta</button>
       <div class="support-heading">
         <h1 id="support-title" tabindex="-1">Como pretende aprender?</h1>
         <p class="selected-device" id="selected-device-label"></p>
@@ -186,7 +185,6 @@
           <h2>Vamos juntos</h2>
           <p class="guide-progress" id="guide-progress"></p>
           <p class="guide-instruction" id="guide-instruction"></p>
-          <a class="guide-source-link" id="guide-source-link" href="#" target="_blank" rel="noopener noreferrer" hidden></a>
           <div class="guide-controls">
             <button class="guide-nav-button" id="previous-guide-step" type="button">Voltar</button>
             <button class="continue-button" id="next-guide-step" type="button">Próximo passo</button>
@@ -195,14 +193,10 @@
 
         <div id="create-video-panel" hidden>
           <h2>Vídeo do passo a passo</h2>
-          <p class="preview-note">Em uma versão futura, uma API de IA será integrada para gerar o vídeo.</p>
           <button class="continue-button generate-video-button" id="generate-video" type="button">Gerar vídeo</button>
           <p class="video-generation-status" id="video-generation-status" role="status" aria-live="polite"></p>
           <div class="generated-video-area" id="generated-video-area" hidden>
-            <video id="generated-video" controls playsinline></video>
-            <a class="video-download-link" id="video-download-link" href="#" download="conectafacil-passo-a-passo.webm">
-              Baixar vídeo
-            </a>
+            <video id="generated-video" controls controlslist="nodownload" disablepictureinpicture playsinline></video>
           </div>
         </div>
       </section>

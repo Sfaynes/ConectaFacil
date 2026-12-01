@@ -32,6 +32,62 @@ def test_suggest_returns_model_and_category(tmp_path, monkeypatch):
     assert results[0]["category"] == "Celular"
 
 
+def test_suggest_finds_iphone_17(tmp_path, monkeypatch):
+    monkeypatch.setenv("CONECTAFACIL_DB_PATH", str(tmp_path / "test.sqlite3"))
+
+    with TestClient(app) as client:
+        response = client.get("/api/devices/suggest", params={"q": "iPhone 17"})
+
+    assert response.status_code == 200
+    assert response.json()["results"][0]["model"] == "iPhone 17"
+
+
+def test_new_device_is_indexed_and_persists_without_duplicates(tmp_path, monkeypatch):
+    monkeypatch.setenv("CONECTAFACIL_DB_PATH", str(tmp_path / "test.sqlite3"))
+    device = {"category": "Celular", "brand": "Marca Exemplo", "model": "Modelo 123"}
+
+    with TestClient(app) as client:
+        added = client.post("/api/devices", json=device)
+        duplicate = client.post(
+            "/api/devices",
+            json={"category": "Celular", "brand": "marca exemplo", "model": "modelo 123"},
+        )
+
+    assert added.status_code == 200
+    assert added.json()["created"] is True
+    assert duplicate.json()["created"] is False
+
+    with TestClient(app) as client:
+        response = client.get("/api/devices/suggest", params={"q": "Modelo 123"})
+    assert response.json()["results"][0]["model"] == "Modelo 123"
+    assert response.json()["results"][0]["source"] == "Informado por usuário (não verificado)"
+
+
+def test_device_registration_rejects_missing_model(tmp_path, monkeypatch):
+    monkeypatch.setenv("CONECTAFACIL_DB_PATH", str(tmp_path / "test.sqlite3"))
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/devices",
+            json={"category": "Celular", "brand": "Marca", "model": "  "},
+        )
+    assert response.status_code == 422
+
+
+def test_new_streaming_app_can_be_suggested(tmp_path, monkeypatch):
+    monkeypatch.setenv("CONECTAFACIL_DB_PATH", str(tmp_path / "test.sqlite3"))
+    with TestClient(app) as client:
+        added = client.post(
+            "/api/devices",
+            json={"category": "Streaming", "brand": "Aplicativo Exemplo", "model": ""},
+        )
+        response = client.get("/api/devices/suggest", params={"q": "Aplicativo Exemplo"})
+
+    assert added.status_code == 200
+    assert added.json()["created"] is True
+    assert response.json()["results"][0]["brand"] == "Aplicativo Exemplo"
+    assert response.json()["results"][0]["category"] == "Streaming"
+
+
 def test_suggest_returns_streaming_service(tmp_path, monkeypatch):
     monkeypatch.setenv("CONECTAFACIL_DB_PATH", str(tmp_path / "test.sqlite3"))
 
@@ -96,3 +152,63 @@ def test_suggest_validates_query_length():
         response = client.get("/api/devices/suggest", params={"q": "a"})
 
     assert response.status_code == 422
+
+
+def test_ai_script_returns_reviewed_local_fallback():
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/ai/script",
+            json={
+                "task": "Aumentar o tamanho das letras",
+                "device_type": "Celular",
+                "brand": "Samsung",
+                "model": "Galaxy A",
+                "steps": ["Abra Configurações.", "Escolha Visor.", "Aumente o tamanho da fonte."],
+            },
+        )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["source"] == "local"
+    assert body["steps"] == ["Abra Configurações.", "Escolha Visor.", "Aumente o tamanho da fonte."]
+
+
+def test_video_plan_includes_scenes_captions_and_audio():
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/media/video-plan",
+            json={
+                "task": "Aumentar o tamanho das letras",
+                "script": ["Abra Configurações.", "Escolha Visor.", "Aumente o tamanho da fonte."],
+            },
+        )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["captions"] is True
+    assert body["narration"] == "piper"
+    assert body["illustrative_audio"] is False
+    assert len(body["scenes"]) == 3
+
+
+def test_narration_endpoint_returns_audio_and_validates_text(monkeypatch):
+    monkeypatch.setattr("conectafacil_api.main.synthesize_narration", lambda text: b"RIFF-test-audio")
+    with TestClient(app) as client:
+        audio = client.post("/api/media/narration", json={"text": "Abra os ajustes."})
+        invalid = client.post("/api/media/narration", json={"text": "  "})
+
+    assert audio.status_code == 200
+    assert audio.headers["content-type"] == "audio/wav"
+    assert audio.headers["cache-control"] == "no-store"
+    assert audio.content == b"RIFF-test-audio"
+    assert invalid.status_code == 422
+
+
+def test_narration_reports_missing_voice(monkeypatch):
+    def missing_voice(text):
+        raise FileNotFoundError("missing voice")
+
+    monkeypatch.setattr("conectafacil_api.main.synthesize_narration", missing_voice)
+    with TestClient(app) as client:
+        response = client.post("/api/media/narration", json={"text": "Abra os ajustes."})
+    assert response.status_code == 503

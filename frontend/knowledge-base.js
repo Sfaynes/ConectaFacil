@@ -3,6 +3,17 @@
 window.conectafacilKnowledgeBase = Object.freeze({
   recommendedTaskIds: ["wifi", "text-size", "brightness", "bluetooth"],
   tasks: {
+    "install-app": {
+      title: "Baixar um aplicativo",
+      description: "Encontrar e instalar um aplicativo pela App Store",
+      icon: "App",
+      sources: {
+        Apple: {
+          label: "Apple: baixar apps no iPhone",
+          url: "https://support.apple.com/pt-br/102590"
+        }
+      }
+    },
     wifi: {
       title: "Conectar ao Wi-Fi",
       description: "Conectar ou trocar a rede de internet",

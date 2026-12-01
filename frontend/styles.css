@@ -764,23 +764,6 @@ h1 {
   border: 0;
 }
 
-.video-download-link {
-  display: inline-flex;
-  min-height: 3rem;
-  align-items: center;
-  justify-content: center;
-  padding: 0.65rem 0.9rem;
-  border-radius: 0.7rem;
-  color: var(--white);
-  background: var(--forest);
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.video-download-link:hover {
-  background: var(--forest-dark);
-}
-
 .generate-video-button {
   width: 100%;
   margin-top: 1rem;

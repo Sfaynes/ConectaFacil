@@ -7,7 +7,7 @@
 - SQLite armazena o catalogo demonstrativo e o indice vetorial local (`sqlite-vec`).
 - Busca atual por n-gramas de caracteres, sem modelo neural, servico remoto ou chave de API.
 - As categorias disponíveis sao `Celular` e `Filmes e séries`; esta ultima permite escolher serviços como Netflix, Globoplay, Prime Video, Max, Disney+ e YouTube.
-- Celulares usam selecao guiada de marca/modelo; para streaming, seleciona-se o aplicativo, sem pedir modelo de aparelho.
+- Celulares usam selecao guiada de marca/modelo; para streaming, seleciona-se o aplicativo, sem pedir modelo de aparelho. A opção "Outro aplicativo" permite informar um serviço que não esteja na lista.
 - Os cartoes de sugestao usam simbolos locais com cores por marca, sem carregar imagens de terceiros.
 - A base de conhecimento local em `frontend/knowledge-base.js` oferece tarefas iniciais para celulares. Para streaming, as sugestoes sao gerais e nao representam suporte oficial especifico de cada servico.
 - A tela de ajuda mantém sempre as três opções: passo a passo, busca de vídeos e criação de vídeo ilustrado. Para pedidos livres, o passo a passo e o vídeo usam um roteiro genérico e cauteloso ligado ao pedido; a busca online inclui categoria, marca e modelo ou aplicativo.
@@ -46,5 +46,8 @@ Abra `http://127.0.0.1:8000/`. A documentacao interativa da API fica em `http://
 - A busca vetorial ajuda na proximidade textual, nao equivale a busca semantica por embeddings neurais.
 - O reconhecimento de voz depende dos recursos do navegador; a digitacao continua disponivel. A sintese de voz tambem varia conforme o navegador.
 - A foto nao e transmitida nem analisada. Identificacao por imagem permanece no roadmap.
+- Ao confirmar marca e modelo, aparelhos ainda ausentes são adicionados ao catálogo compartilhado da instância e identificados como não verificados. Não informe dados pessoais nesses campos. O catálogo local e o do Azure são bancos independentes.
+- Pedidos livres de configuração são guardados no `localStorage` do navegador, vinculados ao aparelho, e aparecem como sugestões nesse navegador. O botão “Nova consulta” limpa a seleção e o vídeo atuais, mas mantém essas sugestões e não limpa o cache geral do navegador.
 - A busca de videos abre o YouTube diretamente, sem YouTube Data API ou suas cotas.
 - O video ilustrado continua sendo montado no navegador, sem filmagem real do aparelho nem narracao gravada.
+- O vídeo inclui telas esquemáticas desenhadas no navegador; são ilustrações, não capturas reais, e a interface pode variar. Os desenhos para tarefas livres são genéricos e não demonstram uma tela específica do aparelho. Para **iPhone 17 → Baixar um aplicativo**, cinco cenas usam um roteiro fixo baseado no [suporte da Apple](https://support.apple.com/pt-br/102590).

@@ -178,3 +178,35 @@ def catalog_count() -> int:
     with database_connection() as connection:
         row = connection.execute("SELECT COUNT(*) AS count FROM devices").fetchone()
     return int(row["count"])
+
+
+def register_device(category: str, brand: str, model: str) -> tuple[dict[str, str], bool]:
+    with database_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        for existing in connection.execute(
+            "SELECT category, brand, model FROM devices WHERE category = ?", (category,)
+        ):
+            if (
+                normalize_text(existing["brand"]) == normalize_text(brand)
+                and normalize_text(existing["model"]) == normalize_text(model)
+            ):
+                return dict(existing), False
+
+        device = {
+            "category": category,
+            "brand": brand,
+            "model": model,
+            "aliases": [],
+        }
+        cursor = connection.execute(
+            """
+            INSERT INTO devices (category, brand, model, aliases, source)
+            VALUES (?, ?, ?, '[]', ?)
+            """,
+            (category, brand, model, "Informado por usuário (não verificado)"),
+        )
+        connection.execute(
+            "INSERT INTO device_vectors(rowid, embedding) VALUES (?, ?)",
+            (cursor.lastrowid, sqlite_vec.serialize_float32(embed_text(_embedding_text(device)))),
+        )
+        return {"category": category, "brand": brand, "model": model}, True
