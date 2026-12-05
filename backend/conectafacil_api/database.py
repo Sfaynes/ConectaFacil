@@ -17,6 +17,7 @@ from .vectorizer import VECTOR_DIMENSIONS, embed_text, normalize_text
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DATABASE_PATH = BACKEND_ROOT / "data" / "conectafacil.sqlite3"
 ACTIVE_CATEGORIES = ("Celular", "Streaming")
+STREAMING_DISPLAY_NAMES = {"Prime Video": "Amazon Prime Video", "Max": "Max (HBO Max)"}
 
 
 def database_path() -> Path:
@@ -152,7 +153,12 @@ def suggest_devices(query: str, limit: int = 6) -> list[dict[str, Any]]:
     normalized_query = normalize_text(query)
     for row in matches:
         distance = float(row["distance"])
-        label = f"{row['brand']} {row['model']}".strip()
+        brand = row["brand"]
+        model = row["model"]
+        if row["category"] == "Streaming":
+            label = STREAMING_DISPLAY_NAMES.get(brand, brand)
+        else:
+            label = model if normalize_text(model).startswith(f"{normalize_text(brand)} ") else f"{brand} {model}".strip()
         exact_name_match = normalized_query in {
             normalize_text(row["brand"]),
             normalize_text(row["model"]),

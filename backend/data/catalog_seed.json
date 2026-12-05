@@ -3,90 +3,935 @@
     "category": "Celular",
     "brand": "Apple",
     "model": "iPhone SE",
-    "aliases": ["iphone", "ios", "telefone apple"]
+    "aliases": [
+      "iphone",
+      "ios",
+      "telefone apple"
+    ]
   },
   {
     "category": "Celular",
     "brand": "Apple",
     "model": "iPhone 15",
-    "aliases": ["iphone", "ios", "telefone apple"]
+    "aliases": [
+      "iphone",
+      "ios",
+      "telefone apple"
+    ]
   },
   {
     "category": "Celular",
     "brand": "Apple",
     "model": "iPhone 17",
-    "aliases": ["iphone", "ios", "telefone apple"]
+    "aliases": [
+      "iphone",
+      "ios",
+      "telefone apple"
+    ]
   },
   {
     "category": "Celular",
     "brand": "Motorola",
     "model": "Moto G",
-    "aliases": ["motorola moto g", "android", "telefone motorola"]
+    "aliases": [
+      "motorola moto g",
+      "android",
+      "telefone motorola"
+    ]
   },
   {
     "category": "Celular",
     "brand": "Motorola",
     "model": "Edge",
-    "aliases": ["motorola edge", "android", "telefone motorola"]
+    "aliases": [
+      "motorola edge",
+      "android",
+      "telefone motorola"
+    ]
   },
   {
     "category": "Celular",
     "brand": "Samsung",
     "model": "Galaxy A",
-    "aliases": ["galaxy", "android", "telefone samsung"]
+    "aliases": [
+      "galaxy",
+      "android",
+      "telefone samsung"
+    ]
   },
   {
     "category": "Celular",
     "brand": "Samsung",
     "model": "Galaxy S",
-    "aliases": ["galaxy", "android", "telefone samsung"]
+    "aliases": [
+      "galaxy",
+      "android",
+      "telefone samsung"
+    ]
   },
   {
     "category": "Celular",
     "brand": "Xiaomi",
     "model": "Redmi Note",
-    "aliases": ["redmi", "android", "telefone xiaomi"]
+    "aliases": [
+      "redmi",
+      "android",
+      "telefone xiaomi"
+    ]
   },
   {
     "category": "Celular",
     "brand": "Xiaomi",
     "model": "POCO",
-    "aliases": ["poco", "android", "telefone xiaomi"]
+    "aliases": [
+      "poco",
+      "android",
+      "telefone xiaomi"
+    ]
   },
   {
     "category": "Streaming",
     "brand": "Netflix",
     "model": "",
-    "aliases": ["filmes", "séries", "assistir", "streaming"]
+    "aliases": [
+      "filmes",
+      "séries",
+      "assistir",
+      "streaming"
+    ]
   },
   {
     "category": "Streaming",
     "brand": "Globoplay",
     "model": "",
-    "aliases": ["globo play", "filmes", "séries", "assistir", "streaming"]
+    "aliases": [
+      "globo play",
+      "filmes",
+      "séries",
+      "assistir",
+      "streaming"
+    ]
   },
   {
     "category": "Streaming",
     "brand": "Prime Video",
     "model": "",
-    "aliases": ["amazon prime video", "filmes", "séries", "assistir", "streaming"]
+    "aliases": [
+      "amazon prime video",
+      "filmes",
+      "séries",
+      "assistir",
+      "streaming"
+    ]
   },
   {
     "category": "Streaming",
     "brand": "Max",
     "model": "",
-    "aliases": ["hbo max", "filmes", "séries", "assistir", "streaming"]
+    "aliases": [
+      "hbo max",
+      "filmes",
+      "séries",
+      "assistir",
+      "streaming"
+    ]
   },
   {
     "category": "Streaming",
     "brand": "Disney+",
     "model": "",
-    "aliases": ["disney plus", "filmes", "séries", "assistir", "streaming"]
+    "aliases": [
+      "disney plus",
+      "filmes",
+      "séries",
+      "assistir",
+      "streaming"
+    ]
   },
   {
     "category": "Streaming",
     "brand": "YouTube",
     "model": "",
-    "aliases": ["vídeos", "filmes", "séries", "assistir", "streaming"]
+    "aliases": [
+      "vídeos",
+      "filmes",
+      "séries",
+      "assistir",
+      "streaming"
+    ]
+  },
+  {
+    "category": "Streaming",
+    "brand": "Apple TV+",
+    "model": "",
+    "aliases": []
+  },
+  {
+    "category": "Streaming",
+    "brand": "Paramount+",
+    "model": "",
+    "aliases": []
+  },
+  {
+    "category": "Streaming",
+    "brand": "Mubi",
+    "model": "",
+    "aliases": []
+  },
+  {
+    "category": "Streaming",
+    "brand": "Telecine",
+    "model": "",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Apple",
+    "model": "iPhone SE (2022)",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Apple",
+    "model": "iPhone 11",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Apple",
+    "model": "iPhone 12",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Apple",
+    "model": "iPhone 12 mini",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Apple",
+    "model": "iPhone 12 Pro",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Apple",
+    "model": "iPhone 12 Pro Max",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Apple",
+    "model": "iPhone 13",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Apple",
+    "model": "iPhone 13 mini",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Apple",
+    "model": "iPhone 13 Pro",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Apple",
+    "model": "iPhone 13 Pro Max",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Apple",
+    "model": "iPhone 14",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Apple",
+    "model": "iPhone 14 Plus",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Apple",
+    "model": "iPhone 14 Pro",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Apple",
+    "model": "iPhone 14 Pro Max",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Apple",
+    "model": "iPhone 15 Plus",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Apple",
+    "model": "iPhone 15 Pro",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Apple",
+    "model": "iPhone 15 Pro Max",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Apple",
+    "model": "iPhone 16",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Apple",
+    "model": "iPhone 16 Plus",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Apple",
+    "model": "iPhone 16 Pro",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Apple",
+    "model": "iPhone 16 Pro Max",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Apple",
+    "model": "iPhone 16e",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Apple",
+    "model": "iPhone 17e",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Apple",
+    "model": "iPhone 17 Pro",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Apple",
+    "model": "iPhone 17 Pro Max",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Google",
+    "model": "Pixel 6",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Google",
+    "model": "Pixel 6 Pro",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Google",
+    "model": "Pixel 7",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Google",
+    "model": "Pixel 7 Pro",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Google",
+    "model": "Pixel 8",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Google",
+    "model": "Pixel 8 Pro",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Google",
+    "model": "Pixel 8a",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Google",
+    "model": "Pixel 9",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Google",
+    "model": "Pixel 9 Pro",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Google",
+    "model": "Pixel 9 Pro XL",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "LG",
+    "model": "LG K10",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "LG",
+    "model": "LG K10 Novo",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "LG",
+    "model": "LG K11+",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "LG",
+    "model": "LG K12+",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "LG",
+    "model": "LG K12 Max",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "LG",
+    "model": "LG K22",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "LG",
+    "model": "LG K22+",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "LG",
+    "model": "LG K40s",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "LG",
+    "model": "LG K41s",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "LG",
+    "model": "LG K51s",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "LG",
+    "model": "LG K52",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "LG",
+    "model": "LG K61",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "LG",
+    "model": "LG Q6",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "LG",
+    "model": "LG Q7+",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "LG",
+    "model": "LG Q60",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "LG",
+    "model": "LG G6",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "LG",
+    "model": "LG G7 ThinQ",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "LG",
+    "model": "LG G8s ThinQ",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "LG",
+    "model": "LG Velvet",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "LG",
+    "model": "LG Wing",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Motorola",
+    "model": "Moto G04",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Motorola",
+    "model": "Moto G05",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Motorola",
+    "model": "Moto G06",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Motorola",
+    "model": "Moto G14",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Motorola",
+    "model": "Moto G15",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Motorola",
+    "model": "Moto G17",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Motorola",
+    "model": "Moto G23",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Motorola",
+    "model": "Moto G24",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Motorola",
+    "model": "Moto G34",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Motorola",
+    "model": "Moto G35",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Motorola",
+    "model": "Moto G54",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Motorola",
+    "model": "Moto G55",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Motorola",
+    "model": "Moto G75",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Motorola",
+    "model": "Moto G84",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Motorola",
+    "model": "Moto G85",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Motorola",
+    "model": "Moto G86",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Motorola",
+    "model": "Edge 40 Neo",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Motorola",
+    "model": "Edge 50 Fusion",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Motorola",
+    "model": "Edge 50 Pro",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Motorola",
+    "model": "Edge 60 Pro",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy A03",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy A03 Core",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy A04",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy A04e",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy A04s",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy A05",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy A05s",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy A06",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy A07",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy A12",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy A13",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy A14",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy A15",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy A16",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy A17",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy A22",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy A23",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy A24",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy A25",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy A26",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy A32",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy A33",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy A34",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy A35",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy A36",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy A37",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy A52",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy A53",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy A54",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy A55",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy A56",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy A57",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy S21 FE",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy S22",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy S23",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy S24",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy S25",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy S25 Ultra",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy S25 FE",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Samsung",
+    "model": "Galaxy S26",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Xiaomi",
+    "model": "Redmi 12",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Xiaomi",
+    "model": "Redmi 13C",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Xiaomi",
+    "model": "Redmi 14C",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Xiaomi",
+    "model": "Redmi Note 12",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Xiaomi",
+    "model": "Redmi Note 13",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Xiaomi",
+    "model": "Redmi Note 14",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Xiaomi",
+    "model": "POCO C65",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Xiaomi",
+    "model": "POCO X6 Pro",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Xiaomi",
+    "model": "POCO X7 Pro",
+    "aliases": []
+  },
+  {
+    "category": "Celular",
+    "brand": "Xiaomi",
+    "model": "POCO X8 Pro",
+    "aliases": []
   }
 ]

@@ -19,12 +19,18 @@ const popularDevicesByType = {
     { category: "Streaming", brand: "Prime Video", model: "" },
     { category: "Streaming", brand: "Max", model: "" },
     { category: "Streaming", brand: "Disney+", model: "" },
-    { category: "Streaming", brand: "YouTube", model: "" }
+    { category: "Streaming", brand: "YouTube", model: "" },
+    { category: "Streaming", brand: "Apple TV+", model: "" },
+    { category: "Streaming", brand: "Paramount+", model: "" },
+    { category: "Streaming", brand: "Mubi", model: "" },
+    { category: "Streaming", brand: "Telecine", model: "" }
   ]
 };
 
-const taskRankingStorageKey = "conectafacil.device-task-choices.v1";
-const customTasksStorageKey = "conectafacil.custom-tasks.v1";
+const recentTasksStorageKey = "conectafacil.recent-category-tasks.v2";
+const legacyRecentTasksStorageKey = "conectafacil.recent-device-tasks.v1";
+const legacyCustomTasksStorageKey = "conectafacil.custom-tasks.v1";
+const legacyTaskRankingStorageKey = "conectafacil.device-task-choices.v1";
 const deviceRankingStorageKey = "conectafacil.device-choices.v1";
 const voicePreferenceKey = "conectafacil.voice-muted.v1";
 const requestForm = document.querySelector("#request-form");
@@ -33,6 +39,7 @@ const microphoneButton = document.querySelector("#speak-request");
 const microphoneHint = document.querySelector("#microphone-hint");
 const statusMessage = document.querySelector("#status-message");
 const popularList = document.querySelector("#popular-list");
+const popularSection = document.querySelector("#recent-tasks-section");
 const popularTitle = document.querySelector("#popular-title");
 const popularHint = document.querySelector("#popular-hint");
 const popularDeviceHint = document.querySelector("#popular-device-hint");
@@ -47,6 +54,7 @@ const deviceScreen = document.querySelector("#device-screen");
 const supportScreen = document.querySelector("#support-screen");
 const configurationRequestForm = document.querySelector("#configuration-request-form");
 const configurationRequestInput = document.querySelector("#configuration-request-input");
+const configurationTaskOptions = document.querySelector("#configuration-task-options");
 const configurationDeviceLabel = document.querySelector("#configuration-device-label");
 const deviceAutocomplete = document.querySelector("#device-autocomplete");
 const autocompleteStatus = document.querySelector("#autocomplete-status");
@@ -96,28 +104,68 @@ let photoUrl = "";
 let generatedVideoUrl = "";
 let cleanupVideoNarration = null;
 let deviceRankingReadFailed = false;
-let taskRankingReadFailed = false;
+let recentTasksReadFailed = false;
 let autocompleteTimer = 0;
 let autocompleteRequestId = 0;
+let taskOptionsRequestId = 0;
 let guideSteps = [];
 let guideStepIndex = 0;
 let guideRequestId = 0;
 let cachedScript = null;
 let pendingScript = null;
 let videoGenerationId = 0;
-let customTasksReadFailed = false;
 
 const brandsByDeviceType = {
-  "Celular": ["Apple", "Motorola", "Samsung", "Xiaomi"],
-  "Streaming": ["Disney+", "Globoplay", "Max", "Netflix", "Prime Video", "YouTube"]
+  "Celular": ["Apple", "Google", "LG", "Motorola", "Samsung", "Xiaomi"],
+  "Streaming": [
+    "Prime Video", "Apple TV+", "Disney+", "Globoplay", "Max",
+    "Mubi", "Netflix", "Paramount+", "Telecine", "YouTube"
+  ]
 };
 
 const modelsByDeviceType = {
   "Celular": {
-    Apple: ["iPhone 17", "iPhone SE", "iPhone (outra linha)"],
-    Motorola: ["Moto G", "Edge", "Razr"],
-    Samsung: ["Galaxy A", "Galaxy S", "Galaxy M", "Galaxy Z"],
-    Xiaomi: ["Redmi", "POCO", "Xiaomi (outra linha)"]
+    Apple: [
+      "iPhone SE", "iPhone (outra linha)", "iPhone SE (2022)", "iPhone 11",
+      "iPhone 12", "iPhone 12 mini", "iPhone 12 Pro", "iPhone 12 Pro Max",
+      "iPhone 13", "iPhone 13 mini", "iPhone 13 Pro", "iPhone 13 Pro Max",
+      "iPhone 14", "iPhone 14 Plus", "iPhone 14 Pro", "iPhone 14 Pro Max",
+      "iPhone 15", "iPhone 15 Plus", "iPhone 15 Pro", "iPhone 15 Pro Max",
+      "iPhone 16", "iPhone 16 Plus", "iPhone 16 Pro", "iPhone 16 Pro Max",
+      "iPhone 16e", "iPhone 17", "iPhone 17e", "iPhone 17 Pro", "iPhone 17 Pro Max"
+    ],
+    Google: [
+      "Pixel 6", "Pixel 6 Pro", "Pixel 7", "Pixel 7 Pro", "Pixel 8",
+      "Pixel 8 Pro", "Pixel 8a", "Pixel 9", "Pixel 9 Pro", "Pixel 9 Pro XL"
+    ],
+    LG: [
+      "LG K10", "LG K10 Novo", "LG K11+", "LG K12+", "LG K12 Max", "LG K22",
+      "LG K22+", "LG K40s", "LG K41s", "LG K51s", "LG K52", "LG K61",
+      "LG Q6", "LG Q7+", "LG Q60", "LG G6", "LG G7 ThinQ", "LG G8s ThinQ",
+      "LG Velvet", "LG Wing"
+    ],
+    Motorola: [
+      "Moto G", "Edge", "Razr", "Moto G04", "Moto G05", "Moto G06", "Moto G14",
+      "Moto G15", "Moto G17", "Moto G23", "Moto G24", "Moto G34", "Moto G35",
+      "Moto G54", "Moto G55", "Moto G75", "Moto G84", "Moto G85", "Moto G86",
+      "Edge 40 Neo", "Edge 50 Fusion", "Edge 50 Pro", "Edge 60 Pro"
+    ],
+    Samsung: [
+      "Galaxy A", "Galaxy S", "Galaxy M", "Galaxy Z", "Galaxy A03", "Galaxy A03 Core",
+      "Galaxy A04", "Galaxy A04e", "Galaxy A04s", "Galaxy A05", "Galaxy A05s",
+      "Galaxy A06", "Galaxy A07", "Galaxy A12", "Galaxy A13", "Galaxy A14",
+      "Galaxy A15", "Galaxy A16", "Galaxy A17", "Galaxy A22", "Galaxy A23",
+      "Galaxy A24", "Galaxy A25", "Galaxy A26", "Galaxy A32", "Galaxy A33",
+      "Galaxy A34", "Galaxy A35", "Galaxy A36", "Galaxy A37", "Galaxy A52",
+      "Galaxy A53", "Galaxy A54", "Galaxy A55", "Galaxy A56", "Galaxy A57",
+      "Galaxy S21 FE", "Galaxy S22", "Galaxy S23", "Galaxy S24", "Galaxy S25",
+      "Galaxy S25 Ultra", "Galaxy S25 FE", "Galaxy S26"
+    ],
+    Xiaomi: [
+      "Redmi", "POCO", "Xiaomi (outra linha)", "Redmi 12", "Redmi 13C", "Redmi 14C",
+      "Redmi Note 12", "Redmi Note 13", "Redmi Note 14", "POCO C65", "POCO X6 Pro",
+      "POCO X7 Pro", "POCO X8 Pro"
+    ]
   }
 };
 
@@ -187,7 +235,7 @@ function readExploreScreen(message = "") {
 }
 
 function readConfigurationScreen() {
-  speak(`${getDeviceSummary()}. Escreva o que deseja configurar ou escolha uma das sugestões para este aparelho.`);
+  speak(`${getDeviceSummary()}. Escreva o que deseja configurar ou escolha uma configuração recente.`);
 }
 
 function getSelectedTaskTitle() {
@@ -355,6 +403,7 @@ function showConfigurationScreen(message = "") {
   configurationRequestInput.value = "";
   deviceConfirmed = true;
   configurationDeviceLabel.textContent = getDeviceSummary();
+  renderConfigurationTaskOptions();
   renderPopularTasks();
   statusMessage.textContent = message;
   document.querySelector("#configuration-title").focus();
@@ -396,31 +445,36 @@ function showConfigurationForSuggestion(suggestion) {
   if (message) speak(message);
 }
 
+function getStreamingDisplayName(brand) {
+  if (brand === "Prime Video") return "Amazon Prime Video";
+  if (brand === "Max") return "Max (HBO Max)";
+  return brand;
+}
+
 function fillBrandOptions(deviceType) {
   const isStreaming = deviceType === "Streaming";
   brandSelect.replaceChildren(new Option(isStreaming ? "Escolha o aplicativo" : "Escolha a marca", ""));
   otherBrandLabel.textContent = isStreaming ? "Qual aplicativo?" : "Qual marca?";
   otherBrandInput.placeholder = isStreaming ? "Digite o nome do aplicativo" : "Digite a marca";
-  for (const brand of brandsByDeviceType[deviceType] || []) {
-    brandSelect.add(new Option(brand, brand));
+  const brands = [...(brandsByDeviceType[deviceType] || [])]
+    .sort((first, second) => {
+      const firstLabel = isStreaming ? getStreamingDisplayName(first) : first;
+      const secondLabel = isStreaming ? getStreamingDisplayName(second) : second;
+      return firstLabel.localeCompare(secondLabel, "pt-BR", { sensitivity: "base" });
+    });
+  for (const brand of brands) {
+    brandSelect.add(new Option(isStreaming ? getStreamingDisplayName(brand) : brand, brand));
   }
-  if (isStreaming) {
-    brandSelect.add(new Option("Outro aplicativo", "other"));
-    return;
-  }
-  brandSelect.add(new Option("Outra marca", "other"));
-  brandSelect.add(new Option("Não sei", "unknown"));
 }
 
 function fillModelOptions(brand) {
   modelSelect.replaceChildren(new Option("Escolha o modelo", ""));
   const deviceModels = modelsByDeviceType[selectedDeviceType] || {};
-  const models = deviceModels[brand] || deviceModels.default || [];
+  const models = [...(deviceModels[brand] || deviceModels.default || [])]
+    .sort((first, second) => first.localeCompare(second, "pt-BR", { sensitivity: "base", numeric: true }));
   for (const model of models) {
     modelSelect.add(new Option(model, model));
   }
-  modelSelect.add(new Option("Outro modelo", "other"));
-  modelSelect.add(new Option("Não sei", "unknown"));
 }
 
 function updatePhotoPicker() {
@@ -437,12 +491,20 @@ function clearPhoto() {
   photoPreview.hidden = true;
 }
 
+function getDeviceNameParts(brand, model) {
+  const details = [brand, model].filter((value) => value && value !== "unknown");
+  if (details.length === 2 && normalizeText(model).startsWith(`${normalizeText(brand)} `)) {
+    details.shift();
+  }
+  return details;
+}
+
 function getDeviceSummary() {
   const { brand, model } = getSelectedDeviceDetails();
   if (selectedDeviceType === "Streaming") {
-    return brand ? `Filmes e séries · ${brand}` : "Filmes e séries";
+    return brand ? `Filmes e séries · ${getStreamingDisplayName(brand)}` : "Filmes e séries";
   }
-  const details = [brand, model].filter((value) => value && value !== "unknown");
+  const details = getDeviceNameParts(brand, model);
   if (!details.length && devicePhotoInput.files.length) {
     details.push("foto selecionada");
   }
@@ -471,9 +533,9 @@ function isIphone17() {
 function getSelectedDeviceName() {
   const { brand, model } = getSelectedDeviceDetails();
   if (selectedDeviceType === "Streaming") {
-    return brand || "Filmes e séries";
+    return brand ? getStreamingDisplayName(brand) : "Filmes e séries";
   }
-  const details = [brand, model].filter((value) => value && value !== "unknown");
+  const details = getDeviceNameParts(brand, model);
   return details.join(" ") || selectedDeviceType;
 }
 
@@ -673,7 +735,10 @@ async function showGuide() {
   guideSteps = result.steps;
   guideSource.textContent = result.source === "ollama" || result.source === "azure"
     ? "Dicas geradas por IA: podem conter erros. Confira os passos no manual do aparelho."
-    : "Usando os passos cadastrados; as dicas de IA não estão disponíveis.";
+    : "";
+  if (result.source !== "ollama" && result.source !== "azure") {
+    console.warn("Roteiro local exibido; dicas de IA indisponíveis.");
+  }
   nextGuideStepButton.disabled = false;
   renderGuideStep();
   speak(`Vamos juntos. ${guideSteps[0]}`);
@@ -727,9 +792,14 @@ function createBrandIcon(brand, extraClass = "") {
   return icon;
 }
 
-function renderDeviceSuggestions(results) {
+function renderDeviceSuggestions(results, query) {
   deviceAutocomplete.replaceChildren();
-  const relevantResults = results.filter((result) => result.similarity >= 0.4);
+  const normalizedQuery = normalizeText(query);
+  const isTextMatch = (result) => normalizedQuery.length >= 2
+    && normalizeText(result.label).includes(normalizedQuery);
+  const relevantResults = results
+    .filter((result) => result.similarity >= 0.4 || isTextMatch(result))
+    .sort((first, second) => Number(isTextMatch(second)) - Number(isTextMatch(first)));
   if (!relevantResults.length) {
     deviceAutocomplete.hidden = true;
     autocompleteStatus.textContent = "Nenhum celular ou aplicativo parecido encontrado.";
@@ -777,7 +847,7 @@ async function searchDeviceSuggestions(query, requestId) {
     if (requestId !== autocompleteRequestId || query !== requestInput.value.trim()) {
       return;
     }
-    renderDeviceSuggestions(data.results);
+    renderDeviceSuggestions(data.results, query);
   } catch (error) {
     if (requestId !== autocompleteRequestId) {
       return;
@@ -812,7 +882,12 @@ function addSelectOption(select, value, label = value) {
   if (existing) {
     return existing.value;
   }
-  select.add(new Option(label, value));
+  const nextOption = [...select.options].find((option) =>
+    option.value === "other"
+    || option.value === "unknown"
+    || (option.value && option.text.localeCompare(label, "pt-BR", { sensitivity: "base", numeric: true }) > 0)
+  );
+  select.add(new Option(label, value), nextOption || null);
   return value;
 }
 
@@ -1302,7 +1377,7 @@ async function getAssistanceScript() {
       });
       if (!scriptResponse.ok) {
         if (payload.generate_new && scriptResponse.status === 422) {
-          throw new Error("Para gerar o roteiro, inicie uma nova consulta e escolha um assunto da lista.");
+          throw new Error("Não foi possível identificar o assunto. Reformule o pedido sem informar dados pessoais.");
         }
         if (payload.generate_new) throw new Error("Não foi possível gerar o roteiro no Azure. Tente novamente.");
         throw new Error(`API de roteiro respondeu ${scriptResponse.status}.`);
@@ -1585,68 +1660,94 @@ function normalizeText(text) {
     .trim();
 }
 
-function readRanking() {
-  taskRankingReadFailed = false;
-  try {
-    const stored = JSON.parse(localStorage.getItem(taskRankingStorageKey) || "{}");
-    if (!stored || typeof stored !== "object" || Array.isArray(stored)) {
-      throw new TypeError("Formato invalido para o historico de tarefas.");
-    }
-    const deviceRanking = stored[getCurrentTaskRankingKey()] || {};
-    if (typeof deviceRanking !== "object" || Array.isArray(deviceRanking)) {
-      throw new TypeError("Formato invalido para as escolhas deste aparelho.");
-    }
-    const ranking = {};
-
-    for (const taskId of Object.keys(taskCatalog)) {
-      const count = deviceRanking[taskId];
-      ranking[taskId] = Number.isSafeInteger(count) && count > 0 ? count : 0;
-    }
-
-    return ranking;
-  } catch (error) {
-    taskRankingReadFailed = true;
-    return Object.fromEntries(Object.keys(taskCatalog).map((taskId) => [taskId, 0]));
+function readTaskStorage(key) {
+  const stored = JSON.parse(localStorage.getItem(key) || "{}");
+  if (!stored || typeof stored !== "object" || Array.isArray(stored)) {
+    throw new TypeError("Formato inválido para o histórico de configurações.");
   }
+  return stored;
 }
 
-function getCurrentTaskRankingKey() {
-  const { brand, model } = getSelectedDeviceDetails();
-  return getDeviceChoiceKey({
-    category: selectedDeviceType,
-    brand: brand || "unknown",
-    model: model || "unknown"
-  });
+function isValidRecentTask(task) {
+  return task && typeof task.title === "string" && task.title.trim()
+    && typeof task.taskId === "string" && (!task.taskId || taskCatalog[task.taskId]);
 }
 
-function readCustomTasks() {
-  customTasksReadFailed = false;
+function importRecentTasks(category) {
+  const prefix = `${normalizeText(category)}|`;
+  const imported = [];
+  const seen = new Set();
+  const add = (task) => {
+    const key = normalizeText(task.title);
+    if (!seen.has(key)) {
+      seen.add(key);
+      imported.push(task);
+    }
+  };
+
+  const recent = readTaskStorage(legacyRecentTasksStorageKey);
+  for (const [device, tasks] of Object.entries(recent)) {
+    if (!device.startsWith(prefix)) continue;
+    if (!Array.isArray(tasks) || !tasks.every(isValidRecentTask)) {
+      throw new TypeError("Formato inválido para o histórico anterior.");
+    }
+    tasks.forEach(add);
+  }
+
+  const custom = readTaskStorage(legacyCustomTasksStorageKey);
+  for (const [device, tasks] of Object.entries(custom)) {
+    if (!device.startsWith(prefix)) continue;
+    if (!Array.isArray(tasks) || !tasks.every((title) => typeof title === "string" && title.trim())) {
+      throw new TypeError("Formato inválido para as consultas anteriores.");
+    }
+    [...tasks].reverse().forEach((title) => add({ title, taskId: "" }));
+  }
+
+  const rankings = readTaskStorage(legacyTaskRankingStorageKey);
+  for (const [device, ranking] of Object.entries(rankings)) {
+    if (!device.startsWith(prefix)) continue;
+    if (!ranking || typeof ranking !== "object" || Array.isArray(ranking)) {
+      throw new TypeError("Formato inválido para as escolhas anteriores.");
+    }
+    for (const [taskId, count] of Object.entries(ranking)) {
+      if (taskCatalog[taskId] && Number.isSafeInteger(count) && count > 0) {
+        add({ title: taskCatalog[taskId].title, taskId });
+      }
+    }
+  }
+  return imported.slice(0, 8);
+}
+
+function readRecentTasks() {
+  recentTasksReadFailed = false;
   try {
-    const stored = JSON.parse(localStorage.getItem(customTasksStorageKey) || "{}");
-    if (!stored || typeof stored !== "object" || Array.isArray(stored)) {
-      throw new TypeError("Formato inválido para consultas locais.");
+    const stored = readTaskStorage(recentTasksStorageKey);
+    let tasks = stored[selectedDeviceType];
+    if (tasks === undefined) {
+      tasks = importRecentTasks(selectedDeviceType);
+      stored[selectedDeviceType] = tasks;
+      localStorage.setItem(recentTasksStorageKey, JSON.stringify(stored));
     }
-    const tasks = stored[getCurrentTaskRankingKey()] || [];
-    if (!Array.isArray(tasks) || !tasks.every((task) => typeof task === "string")) {
-      throw new TypeError("Formato inválido para consultas deste aparelho.");
+    if (!Array.isArray(tasks) || !tasks.every(isValidRecentTask)) {
+      throw new TypeError("Formato inválido para o histórico desta categoria.");
     }
-    return tasks;
+    return tasks.slice(0, 8);
   } catch (error) {
-    customTasksReadFailed = true;
+    recentTasksReadFailed = true;
     return [];
   }
 }
 
-function recordCustomTask(title) {
-  const tasks = readCustomTasks();
-  if (customTasksReadFailed) return false;
+function recordRecentTask(title, taskId = "") {
+  const tasks = readRecentTasks();
+  if (recentTasksReadFailed) return false;
   try {
-    const stored = JSON.parse(localStorage.getItem(customTasksStorageKey) || "{}");
-    if (!tasks.some((task) => normalizeText(task) === normalizeText(title))) {
-      tasks.push(title);
-    }
-    stored[getCurrentTaskRankingKey()] = tasks;
-    localStorage.setItem(customTasksStorageKey, JSON.stringify(stored));
+    const stored = readTaskStorage(recentTasksStorageKey);
+    stored[selectedDeviceType] = [
+      { title, taskId },
+      ...tasks.filter((task) => normalizeText(task.title) !== normalizeText(title))
+    ].slice(0, 8);
+    localStorage.setItem(recentTasksStorageKey, JSON.stringify(stored));
     return true;
   } catch (error) {
     return false;
@@ -1665,6 +1766,40 @@ function getRecommendedTaskIds() {
   return [];
 }
 
+function renderConfigurationTaskOptions() {
+  const requestId = ++taskOptionsRequestId;
+  const category = selectedDeviceType;
+  const titles = [
+    ...getRecommendedTaskIds().map((taskId) => taskCatalog[taskId].title),
+    ...(additionalRecommendationsByDeviceType[category] || []).map((task) => task.title)
+  ];
+  configurationTaskOptions.replaceChildren(...titles.map((title) => new Option(title)));
+  fetch(`/api/ai/topics?category=${encodeURIComponent(category)}`)
+    .then((response) => {
+      if (!response.ok) throw new Error(`Lista de assuntos respondeu ${response.status}.`);
+      return response.json();
+    })
+    .then((data) => {
+      if (requestId !== taskOptionsRequestId || activeScreen !== "configuration" || selectedDeviceType !== category) return;
+      if (!Array.isArray(data.topics) || !data.topics.every((title) => typeof title === "string" && title.trim())) {
+        throw new Error("A API retornou uma lista de assuntos inválida.");
+      }
+      const seen = new Set();
+      const options = [...titles, ...data.topics].filter((title) => {
+        const key = normalizeText(title);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+      configurationTaskOptions.replaceChildren(...options.map((title) => new Option(title)));
+    })
+    .catch((error) => {
+      if (requestId !== taskOptionsRequestId || activeScreen !== "configuration" || selectedDeviceType !== category) return;
+      console.error("Não foi possível carregar os assuntos para configuração.", error);
+      statusMessage.textContent = `${statusMessage.textContent} Não foi possível carregar todos os assuntos sugeridos.`.trim();
+    });
+}
+
 function getGuideSource() {
   if (selectedDeviceType !== "Celular") {
     return null;
@@ -1676,33 +1811,24 @@ function getGuideSource() {
 }
 
 function renderPopularTasks() {
-  const ranking = readRanking();
-  const taskIds = getRecommendedTaskIds();
-  const taskOptions = [
-    ...taskIds.map((taskId) => ({ ...taskCatalog[taskId], taskId })),
-    ...(additionalRecommendationsByDeviceType[selectedDeviceType] || []),
-    ...readCustomTasks().map((title) => ({
-      title,
-      description: "Consulta salva neste navegador",
-      icon: "↻"
-    }))
-  ];
-  const deviceName = getSelectedDeviceName();
-  const sortedTasks = taskOptions.sort((first, second) => {
-    return (ranking[second.taskId] || 0) - (ranking[first.taskId] || 0);
-  });
-
-  popularTitle.textContent = deviceName
-    ? `Mais usados para ${deviceName}`
-    : "Mais usados";
-  popularHint.textContent = taskRankingReadFailed || customTasksReadFailed
-    ? "O histórico local deste aparelho não está disponível."
+  const tasks = readRecentTasks();
+  popularSection.hidden = !tasks.length && !recentTasksReadFailed;
+  popularTitle.textContent = selectedDeviceType === "Celular"
+    ? "Últimas configurações para celular"
+    : "Últimas configurações para aplicativos";
+  popularHint.textContent = recentTasksReadFailed
+    ? "O histórico local desta categoria não está disponível."
     : "";
 
   popularList.replaceChildren();
 
-  for (const task of sortedTasks) {
-    const taskId = task.taskId;
+  for (const recentTask of tasks) {
+    const taskId = recentTask.taskId;
+    const task = taskId ? taskCatalog[taskId] : {
+      title: recentTask.title,
+      description: "Consulta salva neste navegador",
+      icon: "↻"
+    };
     const button = document.createElement("button");
     button.className = "popular-item";
     button.type = "button";
@@ -1771,7 +1897,9 @@ function createPopularDeviceButton(device) {
   const button = document.createElement("button");
   button.className = "popular-item";
   button.type = "button";
-  const deviceName = [device.brand, device.model].filter(Boolean).join(" ");
+  const deviceName = device.category === "Streaming"
+    ? getStreamingDisplayName(device.brand)
+    : [device.brand, device.model].filter(Boolean).join(" ");
   button.setAttribute("aria-label", `${getCategoryLabel(device.category)}: ${deviceName}`);
 
   const icon = createBrandIcon(device.brand, "device-popular-icon");
@@ -1863,42 +1991,21 @@ async function registerSelectedDevice() {
   }
 }
 
-function recordTaskChoice(taskId) {
-  try {
-    const stored = JSON.parse(localStorage.getItem(taskRankingStorageKey) || "{}");
-    if (!stored || typeof stored !== "object" || Array.isArray(stored)) {
-      throw new TypeError("Formato invalido para o historico de tarefas.");
-    }
-    const key = getCurrentTaskRankingKey();
-    const savedRanking = stored[key];
-    if (savedRanking !== undefined && (
-      typeof savedRanking !== "object" || savedRanking === null || Array.isArray(savedRanking)
-    )) {
-      throw new TypeError("Formato invalido para as escolhas deste aparelho.");
-    }
-    const ranking = savedRanking || {};
-    ranking[taskId] = Number.isSafeInteger(ranking[taskId]) && ranking[taskId] > 0
-      ? ranking[taskId] + 1
-      : 1;
-    stored[key] = ranking;
-    localStorage.setItem(taskRankingStorageKey, JSON.stringify(stored));
-    return true;
-  } catch (error) {
-    taskRankingReadFailed = true;
-    return false;
-  }
-}
-
 function chooseTask(taskId) {
   const task = taskCatalog[taskId];
   if (!task) {
+    return;
+  }
+  if (deviceConfirmed && !getRecommendedTaskIds().includes(taskId)) {
+    statusMessage.textContent = "Esta configuração recente não possui guia cadastrado para o aparelho escolhido.";
+    speak(statusMessage.textContent);
     return;
   }
 
   selectedTask = taskId;
   customTaskTitle = "";
   configurationRequestInput.value = "";
-  const recorded = recordTaskChoice(taskId);
+  const recorded = recordRecentTask(task.title, taskId);
   if (deviceConfirmed) {
     showSupportScreen();
     if (!recorded) {
@@ -1923,21 +2030,31 @@ function chooseTask(taskId) {
 }
 
 function chooseCustomTask(taskTitle) {
-  const title = taskTitle.trim();
+  let title = taskTitle.trim();
   if (!title) {
     return;
   }
   const normalizedTitle = normalizeText(title);
+  const taskId = getRecommendedTaskIds().find(
+    (id) => normalizeText(taskCatalog[id].title) === normalizedTitle
+  );
+  if (taskId) {
+    chooseTask(taskId);
+    return;
+  }
   if (isIphone17()
       && /\b(baixar|instalar|download)\b/.test(normalizedTitle)
       && /\b(app|aplicativo|aplicativos|apps)\b/.test(normalizedTitle)) {
     chooseTask("install-app");
     return;
   }
+  const knownTopic = (additionalRecommendationsByDeviceType[selectedDeviceType] || [])
+    .find((task) => normalizeText(task.title) === normalizedTitle);
+  if (knownTopic) title = knownTopic.title;
   selectedTask = "custom";
   customTaskTitle = title;
   configurationRequestInput.value = title;
-  const saved = recordCustomTask(title);
+  const saved = recordRecentTask(title);
   showSupportScreen();
   if (!saved) statusMessage.textContent = "Consulta recebida, mas não foi possível guardá-la neste navegador.";
 }
@@ -2050,24 +2167,22 @@ confirmDeviceButton.addEventListener("click", async () => {
   if (!brandSelect.value) {
     statusMessage.textContent = selectedDeviceType === "Streaming"
       ? "Escolha o aplicativo."
-      : "Escolha a marca ou selecione “Não sei”.";
+      : "Escolha a marca.";
     brandSelect.focus();
     return;
   }
   if (brandSelect.value === "other" && !otherBrandInput.value.trim() && !unknownDevice) {
-    statusMessage.textContent = selectedDeviceType === "Streaming"
-      ? "Digite o nome do aplicativo."
-      : "Digite a marca do aparelho ou selecione “Não sei”.";
+    statusMessage.textContent = "Digite o nome do aplicativo.";
     otherBrandInput.focus();
     return;
   }
   if (selectedDeviceType !== "Streaming" && brandSelect.value !== "unknown" && !modelSelect.value && !unknownDevice) {
-    statusMessage.textContent = "Escolha o modelo ou selecione “Não sei”.";
+    statusMessage.textContent = "Escolha o modelo.";
     modelSelect.focus();
     return;
   }
   if (selectedDeviceType !== "Streaming" && modelSelect.value === "other" && !modelInput.value.trim() && !unknownDevice) {
-    statusMessage.textContent = "Digite o modelo ou selecione “Não sei”.";
+    statusMessage.textContent = "Digite o modelo.";
     modelInput.focus();
     return;
   }

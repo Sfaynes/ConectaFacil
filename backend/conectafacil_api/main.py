@@ -6,6 +6,7 @@ import sqlite3
 import json
 import logging
 import os
+import re
 from urllib import request as urllib_request
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -21,6 +22,8 @@ from fastapi.staticfiles import StaticFiles
 
 from .database import catalog_count, initialize_database, register_device, suggest_devices
 from .narration import NarrationBusyError, synthesize_narration
+from .safe_topics import CELLULAR_GROUPS, SAFE_TOPICS, STREAMING_GROUPS
+from .vectorizer import normalize_text
 
 FRONTEND_PATH = Path(__file__).resolve().parents[2] / "frontend"
 logger = logging.getLogger(__name__)
@@ -112,13 +115,88 @@ AZURE_REVIEWED_GUIDES = {
     ),
 }
 
-AZURE_GENERATED_TOPICS = (
-    "Ajustar o volume do celular",
-    "Ativar economia de bateria",
-    "Abrir o aplicativo",
-    "Encontrar um filme ou série",
-    "Ativar ou ajustar legendas",
-)
+GENERIC_ACTIONS = {
+    "Configurar": ("configurar", "configuracao", "ajustar"),
+    "Alterar": ("alterar", "mudar", "trocar"),
+    "Ativar": ("ativar", "habilitar", "ligar"),
+    "Desativar": ("desativar", "desabilitar", "desligar"),
+    "Conectar": ("conectar", "parear", "emparelhar"),
+    "Atualizar": ("atualizar",),
+    "Instalar": ("instalar", "baixar"),
+    "Remover": ("remover", "desinstalar", "excluir", "apagar"),
+    "Abrir": ("abrir", "iniciar"),
+    "Fechar": ("fechar", "sair"),
+    "Encontrar": ("pesquisar", "buscar", "procurar", "encontrar"),
+    "Reproduzir": ("reproduzir", "assistir"),
+    "Pausar": ("pausar",),
+    "Consultar": ("consultar",),
+    "Aumentar": ("aumentar",),
+    "Diminuir": ("diminuir", "reduzir"),
+    "Silenciar": ("silenciar",),
+    "Restaurar": ("restaurar",),
+    "Liberar": ("liberar",),
+    "Verificar": ("verificar",),
+    "Criar": ("criar",),
+    "Selecionar": ("selecionar", "escolher"),
+}
+
+def identify_generic_topic(task: str, device_type: str = "") -> str | None:
+    normalized = re.sub(r"[^a-z0-9]+", " ", normalize_text(task)).strip()
+    categories = (device_type,) if device_type in SAFE_TOPICS else tuple(SAFE_TOPICS)
+    for category in categories:
+        for topic in SAFE_TOPICS[category]:
+            if re.sub(r"[^a-z0-9]+", " ", normalize_text(topic)).strip() == normalized:
+                return topic
+
+    def matches(terms: tuple[str, ...]) -> bool:
+        return any(re.search(rf"(?<!\w){re.escape(term)}(?!\w)", normalized) for term in terms)
+
+    actions = [action for action, terms in GENERIC_ACTIONS.items() if matches(terms)]
+    if len(actions) != 1:
+        return None
+    action = actions[0]
+    streaming_context = device_type == "Streaming" or (
+        device_type not in SAFE_TOPICS
+        and (
+            matches(("netflix", "globoplay", "youtube", "disney", "prime video", "paramount", "mubi", "telecine", "apple tv", "hbo", "max"))
+            or (
+                matches(("aplicativo", "app"))
+                and (action in ("Abrir", "Fechar", "Encontrar", "Reproduzir")
+                     or matches(("legenda", "legendas", "reproducao", "video", "videos", "filme", "serie")))
+            )
+        )
+    )
+    if streaming_context:
+        if action in ("Abrir", "Fechar") and matches((
+            "aplicativo", "app", "netflix", "globoplay", "youtube", "disney",
+            "prime video", "paramount", "mubi", "telecine", "apple tv", "hbo", "max",
+        )):
+            return f"{action} o aplicativo"
+        if action in ("Encontrar", "Reproduzir") and matches(("filme", "filmes", "serie", "series", "titulo")):
+            return f"{action} um filme ou série"
+
+    groups = STREAMING_GROUPS if streaming_context else CELLULAR_GROUPS
+    hits = []
+    for label, allowed, aliases in groups:
+        for term in aliases:
+            for match in re.finditer(rf"(?<!\w){re.escape(term)}(?!\w)", normalized):
+                hits.append((label, allowed, match.start(), match.end()))
+    targets = {
+        (label, allowed) for label, allowed, start, end in hits
+        if not any(
+            other_label != label and other_start <= start and other_end >= end
+            and (other_start < start or other_end > end)
+            for other_label, _, other_start, other_end in hits
+        )
+    }
+    if len(targets) > 1:
+        targets = {(label, allowed) for label, allowed in targets if label != "aplicativo"}
+    if len(targets) > 1:
+        targets = {(label, allowed) for label, allowed in targets if label != "reprodução no aplicativo de vídeos"}
+    if len(targets) != 1:
+        return None
+    label, allowed = targets.pop()
+    return f"{action} {label}" if action in allowed else None
 
 
 @asynccontextmanager
@@ -288,7 +366,7 @@ class NoRedirect(urllib_request.HTTPRedirectHandler):
 
 
 def create_azure_script(payload: ScriptRequest) -> list[str] | None:
-    topic = next((item for item in AZURE_GENERATED_TOPICS if item == payload.task), None)
+    topic = identify_generic_topic(payload.task, payload.device_type) if payload.generate_new else None
     steps = None
     if payload.generate_new:
         if topic is None:
@@ -420,6 +498,11 @@ def health() -> dict[str, str | int]:
     return {"status": "ok", "catalog_items": count, "vector_search": "sqlite-vec"}
 
 
+@app.get("/api/ai/topics")
+def ai_topics(category: Literal["Celular", "Streaming"]) -> dict[str, list[str]]:
+    return {"topics": list(SAFE_TOPICS[category])}
+
+
 @app.get("/api/devices/suggest")
 def device_suggestions(
     q: str = Query(min_length=2, max_length=100),
@@ -438,10 +521,10 @@ def device_suggestions(
 @app.post("/api/ai/script")
 def create_video_script(payload: ScriptRequest) -> dict[str, object]:
     provider = os.getenv("CONECTAFACIL_AI_PROVIDER", "azure").strip().lower()
-    if payload.generate_new and payload.task not in AZURE_GENERATED_TOPICS:
+    if payload.generate_new and identify_generic_topic(payload.task, payload.device_type) is None:
         raise HTTPException(
             status_code=422,
-            detail="Para gerar um roteiro com IA, escolha um dos assuntos disponíveis.",
+            detail="Não foi possível identificar um assunto compatível. Reformule sem informar dados pessoais.",
         )
     if payload.generate_new and provider != "azure":
         raise HTTPException(status_code=503, detail="A geração deste roteiro requer o Azure OpenAI.")

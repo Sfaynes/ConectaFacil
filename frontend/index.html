@@ -7,7 +7,7 @@
   <title>ConectaFácil IA - Boas-vindas</title>
   <link rel="stylesheet" href="./styles.css?v=20261123">
   <script src="./knowledge-base.js?v=20261130" defer></script>
-  <script src="./app.js?v=20261205-9" defer></script>
+  <script src="./app.js?v=20261205-18" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -99,18 +99,19 @@
             type="text"
             maxlength="120"
             autocomplete="off"
+            list="configuration-task-options"
             placeholder="Ex.: conectar ao Wi-Fi"
           >
+          <datalist id="configuration-task-options"></datalist>
         </div>
         <button class="continue-button" type="submit">Continuar</button>
       </form>
-      <p class="popular-hint">Para gerar um roteiro com IA, escolha um dos assuntos abaixo. Somente assuntos da lista são enviados à IA.</p>
-      <section class="popular-section" aria-labelledby="popular-title">
+      <section class="popular-section" id="recent-tasks-section" aria-labelledby="popular-title" hidden>
         <div class="popular-heading">
-            <h2 id="popular-title">Mais usados</h2>
+            <h2 id="popular-title">Últimas configurações</h2>
         </div>
           <p class="popular-hint" id="popular-hint"></p>
-          <div class="popular-list" id="popular-list" aria-label="Sugestões para o celular ou aplicativo"></div>
+          <div class="popular-list" id="popular-list" aria-label="Configurações recentes para o celular ou aplicativo"></div>
       </section>
     </section>
 
