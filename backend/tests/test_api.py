@@ -1,3 +1,7 @@
+import json
+from io import BytesIO
+from urllib.error import HTTPError, URLError
+
 import sqlite_vec
 from fastapi.testclient import TestClient
 
@@ -154,7 +158,8 @@ def test_suggest_validates_query_length():
     assert response.status_code == 422
 
 
-def test_ai_script_returns_reviewed_local_fallback():
+def test_ai_script_returns_reviewed_local_fallback(monkeypatch):
+    monkeypatch.delenv("CONECTAFACIL_OLLAMA_URL", raising=False)
     with TestClient(app) as client:
         response = client.post(
             "/api/ai/script",
@@ -171,6 +176,268 @@ def test_ai_script_returns_reviewed_local_fallback():
     body = response.json()
     assert body["source"] == "local"
     assert body["steps"] == ["Abra Configurações.", "Escolha Visor.", "Aumente o tamanho da fonte."]
+
+
+def test_ai_script_uses_ollama_response(monkeypatch):
+    monkeypatch.setenv("CONECTAFACIL_AI_PROVIDER", "ollama")
+    monkeypatch.setenv("CONECTAFACIL_OLLAMA_URL", "http://127.0.0.1:11434/api/chat")
+    steps = ["Abra Configurações.", "Toque em Visor.", "Ajuste o tamanho da fonte."]
+    details = ["Ali ficam os ajustes do celular.", "Essa opção trata da tela.", "Escolha um tamanho confortável."]
+
+    def fake_urlopen(request, timeout):
+        assert request.full_url == "http://127.0.0.1:11434/api/chat"
+        assert timeout == 180
+        content = json.dumps({f"passo_{i + 1}": detail for i, detail in enumerate(details)})
+        return BytesIO(json.dumps({"message": {"content": content}}).encode("utf-8"))
+
+    monkeypatch.setattr("conectafacil_api.main.urllib_request.urlopen", fake_urlopen)
+    with TestClient(app) as client:
+        response = client.post("/api/ai/script", json={"task": "Aumentar letras", "steps": steps})
+
+    assert response.status_code == 200
+    assert response.json()["source"] == "ollama"
+    assert response.json()["steps"] == [
+        f"{step} {detail}" for step, detail in zip(steps, details)
+    ]
+
+
+def test_ai_script_falls_back_when_ollama_unavailable(monkeypatch, caplog):
+    monkeypatch.setenv("CONECTAFACIL_AI_PROVIDER", "ollama")
+    monkeypatch.setenv("CONECTAFACIL_OLLAMA_URL", "http://127.0.0.1:11434/api/chat")
+    steps = ["Abra Configurações.", "Toque em Visor.", "Ajuste a fonte."]
+
+    def unavailable(request, timeout):
+        raise URLError("indisponível")
+
+    monkeypatch.setattr("conectafacil_api.main.urllib_request.urlopen", unavailable)
+    with TestClient(app) as client:
+        response = client.post("/api/ai/script", json={"task": "Aumentar letras", "steps": steps})
+
+    assert response.status_code == 200
+    assert response.json()["source"] == "local"
+    assert response.json()["steps"] == steps
+    assert "Ollama indisponível" in caplog.text
+
+
+def test_ai_script_rejects_wrong_number_of_details(monkeypatch):
+    monkeypatch.setenv("CONECTAFACIL_AI_PROVIDER", "ollama")
+    monkeypatch.setenv("CONECTAFACIL_OLLAMA_URL", "http://127.0.0.1:11434/api/chat")
+    steps = ["Abra Configurações.", "Toque em Visor.", "Ajuste a fonte."]
+
+    def fake_urlopen(request, timeout):
+        content = json.dumps({"passo_1": "Uma dica.", "passo_2": "Outra dica."})
+        return BytesIO(json.dumps({"message": {"content": content}}).encode("utf-8"))
+
+    monkeypatch.setattr("conectafacil_api.main.urllib_request.urlopen", fake_urlopen)
+    with TestClient(app) as client:
+        response = client.post("/api/ai/script", json={"task": "Aumentar letras", "steps": steps})
+
+    assert response.status_code == 200
+    assert response.json()["source"] == "local"
+    assert response.json()["steps"] == steps
+
+
+def test_ai_script_rejects_details_too_long_for_narration(monkeypatch):
+    monkeypatch.setenv("CONECTAFACIL_AI_PROVIDER", "ollama")
+    monkeypatch.setenv("CONECTAFACIL_OLLAMA_URL", "http://127.0.0.1:11434/api/chat")
+    steps = ["Abra Configurações.", "Toque em Visor.", "Ajuste a fonte."]
+
+    def fake_urlopen(request, timeout):
+        content = json.dumps({"passo_1": "A" * 151, "passo_2": "Uma dica.", "passo_3": "Outra dica."})
+        return BytesIO(json.dumps({"message": {"content": content}}).encode("utf-8"))
+
+    monkeypatch.setattr("conectafacil_api.main.urllib_request.urlopen", fake_urlopen)
+    with TestClient(app) as client:
+        response = client.post("/api/ai/script", json={"task": "Aumentar letras", "steps": steps})
+
+    assert response.status_code == 200
+    assert response.json()["source"] == "local"
+    assert response.json()["steps"] == steps
+
+
+def test_ai_script_rejects_repeated_details(monkeypatch):
+    monkeypatch.setenv("CONECTAFACIL_AI_PROVIDER", "ollama")
+    monkeypatch.setenv("CONECTAFACIL_OLLAMA_URL", "http://127.0.0.1:11434/api/chat")
+    steps = ["Abra Configurações.", "Toque em Visor.", "Ajuste a fonte."]
+
+    def fake_urlopen(request, timeout):
+        content = json.dumps({"passo_1": "Uma dica.", "passo_2": "Uma dica.", "passo_3": "Outra dica."})
+        return BytesIO(json.dumps({"message": {"content": content}}).encode("utf-8"))
+
+    monkeypatch.setattr("conectafacil_api.main.urllib_request.urlopen", fake_urlopen)
+    with TestClient(app) as client:
+        response = client.post("/api/ai/script", json={"task": "Aumentar letras", "steps": steps})
+
+    assert response.status_code == 200
+    assert response.json()["source"] == "local"
+    assert response.json()["steps"] == steps
+
+
+def configure_azure(monkeypatch):
+    monkeypatch.setenv("CONECTAFACIL_AI_PROVIDER", "azure")
+    monkeypatch.setenv("AZURE_OPENAI_ENDPOINT", "https://example.openai.azure.com")
+    monkeypatch.setenv("AZURE_OPENAI_API_KEY", "test-key")
+    monkeypatch.setenv("AZURE_OPENAI_DEPLOYMENT", "gpt-4.1-mini-1")
+
+
+def mock_azure(monkeypatch, content, requests):
+    class FakeOpener:
+        def open(self, request, timeout):
+            requests.append(request)
+            assert timeout == 30
+            return BytesIO(json.dumps({"choices": [{"message": {"content": content}}]}).encode())
+
+    monkeypatch.setattr("conectafacil_api.main.urllib_request.build_opener", lambda *args: FakeOpener())
+
+
+def test_azure_enriches_reviewed_steps_without_sending_device_details(monkeypatch):
+    configure_azure(monkeypatch)
+    steps = [
+        "Abra Configurações no celular.",
+        "Toque em Visor.",
+        "Escolha Tamanho e estilo da fonte.",
+        "Aumente o tamanho usando o controle na tela.",
+        "Confira se as letras ficaram confortáveis.",
+    ]
+    tips = [f"Explicação {i}." for i in range(1, 6)]
+    requests = []
+    mock_azure(monkeypatch, json.dumps(dict(zip([f"passo_{i}" for i in range(1, 6)], tips))), requests)
+    with TestClient(app) as client:
+        response = client.post("/api/ai/script", json={
+            "task": "Aumentar o tamanho das letras", "steps": steps,
+            "device_type": "INFORMACAO_PRIVADA", "brand": "MARCA_PRIVADA", "model": "MODELO_PRIVADO",
+        })
+
+    assert response.status_code == 200
+    assert response.json()["source"] == "azure"
+    assert response.json()["steps"] == [f"{step} {tip}" for step, tip in zip(steps, tips)]
+    request = requests[0]
+    assert request.full_url == "https://example.openai.azure.com/openai/v1/chat/completions"
+    assert request.get_header("Api-key") == "test-key"
+    body = json.loads(request.data)
+    assert body["model"] == "gpt-4.1-mini-1"
+    assert body["response_format"]["json_schema"]["strict"] is True
+    assert all(value not in request.data.decode() for value in ("INFORMACAO_PRIVADA", "MARCA_PRIVADA", "MODELO_PRIVADO"))
+
+
+def test_azure_generates_topic_without_forwarding_free_text(monkeypatch):
+    configure_azure(monkeypatch)
+    generated = [f"Orientação geral {i}." for i in range(1, 6)]
+    requests = []
+    mock_azure(monkeypatch, json.dumps(dict(zip([f"passo_{i}" for i in range(1, 6)], generated))), requests)
+    with TestClient(app) as client:
+        response = client.post("/api/ai/script", json={
+            "task": "Ativar economia de bateria", "generate_new": True,
+            "brand": "MARCA_PRIVADA", "model": "MODELO_PRIVADO",
+            "steps": ["TEXTO_PRIVADO"],
+        })
+    assert response.status_code == 200
+    assert response.json()["source"] == "azure"
+    assert response.json()["steps"] == generated
+    body = requests[0].data.decode()
+    assert all(value not in body for value in ("MARCA_PRIVADA", "MODELO_PRIVADO", "TEXTO_PRIVADO"))
+
+
+def test_azure_rejects_unlisted_generation_and_unreviewed_steps_without_network(monkeypatch):
+    configure_azure(monkeypatch)
+    def fail_if_called(*args):
+        raise AssertionError("A solicitação não deve sair da aplicação")
+    monkeypatch.setattr("conectafacil_api.main.urllib_request.build_opener", fail_if_called)
+    with TestClient(app) as client:
+        unknown = client.post("/api/ai/script", json={
+            "task": "PEDIDO_PRIVADO", "steps": ["TEXTO_PRIVADO"], "generate_new": True,
+        })
+        unreviewed = client.post("/api/ai/script", json={
+            "task": "Conectar ao Wi-Fi", "steps": ["TEXTO_PRIVADO"],
+        })
+    assert unknown.status_code == 422
+    assert unreviewed.json()["source"] == "local"
+
+
+def test_azure_invalid_configuration_or_response_reports_generation_failure(monkeypatch):
+    configure_azure(monkeypatch)
+    monkeypatch.setenv("AZURE_OPENAI_ENDPOINT", "https://example.openai.azure.com.evil.example")
+    def fail_if_called(*args):
+        raise AssertionError("Endpoint inválido não deve receber a chave")
+    monkeypatch.setattr("conectafacil_api.main.urllib_request.build_opener", fail_if_called)
+    payload = {"task": "Abrir o aplicativo", "generate_new": True}
+    with TestClient(app) as client:
+        invalid_endpoint = client.post("/api/ai/script", json=payload)
+        configure_azure(monkeypatch)
+        requests = []
+        mock_azure(monkeypatch, "{}", requests)
+        invalid_response = client.post("/api/ai/script", json=payload)
+    assert invalid_endpoint.status_code == 503
+    assert invalid_response.status_code == 503
+    assert len(requests) == 1
+
+
+def test_azure_endpoint_diagnostic_does_not_log_address(monkeypatch, caplog):
+    configure_azure(monkeypatch)
+    monkeypatch.setenv("AZURE_OPENAI_ENDPOINT", "http://example.openai.azure.com/api/projects/private")
+    with TestClient(app) as client:
+        response = client.post("/api/ai/script", json={"task": "Abrir o aplicativo", "generate_new": True})
+    assert response.status_code == 503
+    assert "usar HTTPS" in caplog.text
+    assert "remover caminhos adicionais após o domínio" in caplog.text
+    assert "example.openai.azure.com" not in caplog.text
+    assert "private" not in caplog.text
+
+
+def test_azure_rate_limit_falls_back_only_for_reviewed_guide(monkeypatch, caplog):
+    configure_azure(monkeypatch)
+    class Unavailable:
+        def open(self, request, timeout):
+            raise HTTPError(request.full_url, 429, "quota", {}, None)
+    monkeypatch.setattr("conectafacil_api.main.urllib_request.build_opener", lambda *args: Unavailable())
+    steps = [
+        "Abra Configuracoes no celular.",
+        "Toque em Dispositivos conectados ou Bluetooth.",
+        "Ative o Bluetooth, se estiver desligado.",
+        "Toque em Parear novo dispositivo e escolha o acessorio.",
+        "Siga a confirmacao que aparecer na tela.",
+    ]
+    with TestClient(app) as client:
+        reviewed = client.post("/api/ai/script", json={"task": "Conectar um acessório Bluetooth", "steps": steps})
+        generated = client.post("/api/ai/script", json={"task": "Abrir o aplicativo", "generate_new": True})
+    assert reviewed.status_code == 200
+    assert reviewed.json()["source"] == "local"
+    assert reviewed.json()["steps"] == steps
+    assert generated.status_code == 503
+    assert "Azure OpenAI retornou HTTP 429." in caplog.text
+    assert "test-key" not in caplog.text
+    assert "example.openai.azure.com" not in caplog.text
+
+
+def test_azure_network_error_does_not_log_sensitive_details(monkeypatch, caplog):
+    configure_azure(monkeypatch)
+    class Unavailable:
+        def open(self, request, timeout):
+            raise URLError("test-key example.openai.azure.com")
+    monkeypatch.setattr("conectafacil_api.main.urllib_request.build_opener", lambda *args: Unavailable())
+    with TestClient(app) as client:
+        response = client.post("/api/ai/script", json={"task": "Abrir o aplicativo", "generate_new": True})
+    assert response.status_code == 503
+    assert "Falha de conexão com Azure OpenAI" in caplog.text
+    assert "test-key" not in caplog.text
+    assert "example.openai.azure.com" not in caplog.text
+
+
+def test_default_provider_does_not_use_ollama(monkeypatch):
+    monkeypatch.delenv("CONECTAFACIL_AI_PROVIDER", raising=False)
+    monkeypatch.delenv("AZURE_OPENAI_ENDPOINT", raising=False)
+    monkeypatch.setenv("CONECTAFACIL_OLLAMA_URL", "http://127.0.0.1:11434/api/chat")
+    def fail_if_called(*args, **kwargs):
+        raise AssertionError("Ollama não deve ser usado por padrão")
+    monkeypatch.setattr("conectafacil_api.main.urllib_request.urlopen", fail_if_called)
+    with TestClient(app) as client:
+        response = client.post("/api/ai/script", json={"task": "Abrir o aplicativo", "generate_new": True})
+    assert response.status_code == 503
+
+
+def test_azure_disallows_redirects():
+    from conectafacil_api.main import NoRedirect
+    assert NoRedirect().redirect_request(None, None, 302, "", {}, "https://other.example") is None
 
 
 def test_video_plan_includes_scenes_captions_and_audio():

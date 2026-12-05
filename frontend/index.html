@@ -7,7 +7,7 @@
   <title>ConectaFácil IA - Boas-vindas</title>
   <link rel="stylesheet" href="./styles.css?v=20261123">
   <script src="./knowledge-base.js?v=20261130" defer></script>
-  <script src="./app.js?v=20261130-12" defer></script>
+  <script src="./app.js?v=20261205-9" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -104,6 +104,7 @@
         </div>
         <button class="continue-button" type="submit">Continuar</button>
       </form>
+      <p class="popular-hint">Para gerar um roteiro com IA, escolha um dos assuntos abaixo. Somente assuntos da lista são enviados à IA.</p>
       <section class="popular-section" aria-labelledby="popular-title">
         <div class="popular-heading">
             <h2 id="popular-title">Mais usados</h2>
@@ -183,6 +184,7 @@
       <section class="support-detail" id="support-detail" aria-live="polite" hidden>
         <div id="guide-panel" hidden>
           <h2>Vamos juntos</h2>
+          <p id="guide-source" role="status"></p>
           <p class="guide-progress" id="guide-progress"></p>
           <p class="guide-instruction" id="guide-instruction"></p>
           <div class="guide-controls">

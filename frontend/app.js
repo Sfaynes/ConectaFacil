@@ -72,6 +72,7 @@ const removePhotoButton = document.querySelector("#remove-photo");
 const supportDetail = document.querySelector("#support-detail");
 const searchVideoOption = document.querySelector("#search-video-option");
 const guidePanel = document.querySelector("#guide-panel");
+const guideSource = document.querySelector("#guide-source");
 const guideProgress = document.querySelector("#guide-progress");
 const guideInstruction = document.querySelector("#guide-instruction");
 const previousGuideStepButton = document.querySelector("#previous-guide-step");
@@ -93,12 +94,16 @@ let unknownDevice = false;
 let activeScreen = "welcome";
 let photoUrl = "";
 let generatedVideoUrl = "";
+let cleanupVideoNarration = null;
 let deviceRankingReadFailed = false;
 let taskRankingReadFailed = false;
 let autocompleteTimer = 0;
 let autocompleteRequestId = 0;
 let guideSteps = [];
 let guideStepIndex = 0;
+let guideRequestId = 0;
+let cachedScript = null;
+let pendingScript = null;
 let videoGenerationId = 0;
 let customTasksReadFailed = false;
 
@@ -117,10 +122,14 @@ const modelsByDeviceType = {
 };
 
 const additionalRecommendationsByDeviceType = {
+  "Celular": [
+    { title: "Ajustar o volume do celular", description: "Gerar orientações gerais com IA.", icon: "♪" },
+    { title: "Ativar economia de bateria", description: "Gerar orientações gerais com IA.", icon: "⚡" }
+  ],
   "Streaming": [
-    { title: "Abrir o aplicativo", description: "Encontrar o aplicativo e começar a usar.", icon: "▶" },
-    { title: "Encontrar um filme ou série", description: "Usar a busca do aplicativo para localizar um título.", icon: "⌕" },
-    { title: "Ativar ou ajustar legendas", description: "Escolher legendas durante a reprodução.", icon: "CC" }
+    { title: "Abrir o aplicativo", description: "Gerar orientações gerais com IA.", icon: "▶" },
+    { title: "Encontrar um filme ou série", description: "Gerar orientações gerais com IA.", icon: "⌕" },
+    { title: "Ativar ou ajustar legendas", description: "Gerar orientações gerais com IA.", icon: "CC" }
   ]
 };
 
@@ -271,18 +280,29 @@ function speakDeviceScreen() {
   readDeviceScreen();
 }
 
-function showWelcomeScreen() {
-  videoGenerationId += 1;
-  generateVideoButton.disabled = false;
-  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+function clearGeneratedVideo() {
+  generatedVideo.pause();
+  if (cleanupVideoNarration) {
+    cleanupVideoNarration();
+    cleanupVideoNarration = null;
+  }
   if (generatedVideoUrl) {
-    generatedVideo.pause();
     generatedVideo.removeAttribute("src");
     generatedVideo.load();
     URL.revokeObjectURL(generatedVideoUrl);
     generatedVideoUrl = "";
   }
   generatedVideoArea.hidden = true;
+}
+
+function showWelcomeScreen() {
+  videoGenerationId += 1;
+  guideRequestId += 1;
+  cachedScript = null;
+  pendingScript = null;
+  generateVideoButton.disabled = false;
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  clearGeneratedVideo();
   videoGenerationStatus.textContent = "";
   configurationRequestInput.value = "";
   brandSelect.value = "";
@@ -472,6 +492,7 @@ function getVideoSearchUrl() {
 }
 
 function showSupportScreen() {
+  guideRequestId += 1;
   welcomeScreen.hidden = true;
   exploreScreen.hidden = true;
   configurationScreen.hidden = true;
@@ -625,18 +646,42 @@ function renderGuideStep() {
     : "Próximo passo";
 }
 
-function showGuide() {
-  guideSteps = getGuideSteps();
+async function showGuide() {
+  videoGenerationId += 1;
+  generateVideoButton.disabled = false;
+  generatedVideo.pause();
+  const requestId = ++guideRequestId;
   guideStepIndex = 0;
   supportDetail.hidden = false;
   guidePanel.hidden = false;
   createVideoPanel.hidden = true;
   activeScreen = "guide";
+  guideSource.textContent = "Preparando explicações. Se a IA estiver ativa, isso pode levar alguns minutos.";
+  guideProgress.textContent = "";
+  guideInstruction.textContent = "";
+  previousGuideStepButton.disabled = true;
+  nextGuideStepButton.disabled = true;
+  let result;
+  try {
+    result = await getAssistanceScript();
+  } catch (error) {
+    if (requestId !== guideRequestId || activeScreen !== "guide") return;
+    guideSource.textContent = error instanceof Error ? error.message : "Não foi possível gerar o roteiro.";
+    return;
+  }
+  if (requestId !== guideRequestId || activeScreen !== "guide") return;
+  guideSteps = result.steps;
+  guideSource.textContent = result.source === "ollama" || result.source === "azure"
+    ? "Dicas geradas por IA: podem conter erros. Confira os passos no manual do aparelho."
+    : "Usando os passos cadastrados; as dicas de IA não estão disponíveis.";
+  nextGuideStepButton.disabled = false;
   renderGuideStep();
   speak(`Vamos juntos. ${guideSteps[0]}`);
 }
 
 function showVideoCreationPreview() {
+  guideRequestId += 1;
+  generatedVideo.pause();
   supportDetail.hidden = false;
   guidePanel.hidden = true;
   createVideoPanel.hidden = false;
@@ -1021,52 +1066,278 @@ function drawIphoneInstallSlide(context, width, height, index, total, instructio
   context.fillText("Nunca compartilhe sua senha.", 485, 625);
 }
 
-function getVideoFormat() {
+function getVideoFormats() {
   if (typeof MediaRecorder.isTypeSupported !== "function") {
-    return { mimeType: "", extension: "webm" };
+    return [{ mimeType: "", separateNarration: false }];
   }
+  const video = document.createElement("video");
   const formats = [
-    { mimeType: "video/webm;codecs=vp8,opus", extension: "webm" },
-    { mimeType: "video/webm", extension: "webm" },
-    { mimeType: "video/mp4", extension: "mp4" }
+    {
+      mimeType: "video/webm;codecs=vp8,opus",
+      playbackType: 'video/webm;codecs="vp8,opus"',
+      separateNarration: false
+    },
+    {
+      mimeType: "video/mp4",
+      playbackType: "video/mp4",
+      separateNarration: false
+    },
+    {
+      mimeType: "video/mp4;codecs=avc1",
+      playbackType: 'video/mp4;codecs="avc1.42E01E"',
+      separateNarration: true
+    }
   ];
-  return formats.find((format) => MediaRecorder.isTypeSupported(format.mimeType))
-    || { mimeType: "", extension: "webm" };
+  return formats.filter((format) => MediaRecorder.isTypeSupported(format.mimeType)
+    && video.canPlayType(format.playbackType));
 }
 
-async function createAiVideoAssets() {
+async function canPlayRecordedFormat(format, audioContext) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 64;
+  canvas.height = 64;
+  const context = canvas.getContext("2d");
+  if (!context) return false;
+  const stream = canvas.captureStream(10);
+  let oscillator;
+  let recorder;
+  let redrawTimer;
+  let objectUrl;
+  let oscillatorStarted = false;
+  let video;
+  let audioSource;
+  let analyser;
+  let silentGain;
+  try {
+    if (!format.separateNarration) {
+      const audioDestination = audioContext.createMediaStreamDestination();
+      audioDestination.stream.getAudioTracks().forEach((track) => stream.addTrack(track));
+      oscillator = audioContext.createOscillator();
+      oscillator.connect(audioDestination);
+    }
+    recorder = new MediaRecorder(stream, format.mimeType ? { mimeType: format.mimeType } : undefined);
+    const chunks = [];
+    recorder.addEventListener("dataavailable", (event) => {
+      if (event.data.size) chunks.push(event.data);
+    });
+    const finished = new Promise((resolve) => {
+      recorder.addEventListener("stop", () => resolve(true), { once: true });
+      recorder.addEventListener("error", () => resolve(false), { once: true });
+    });
+    if (oscillator) {
+      oscillator.start();
+      oscillatorStarted = true;
+    }
+    recorder.start();
+    let frame = 0;
+    const draw = () => {
+      context.fillStyle = frame++ % 2 ? "#ffffff" : "#000000";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+    };
+    draw();
+    redrawTimer = window.setInterval(draw, 100);
+    await new Promise((resolve) => window.setTimeout(resolve, 1600));
+    window.clearInterval(redrawTimer);
+    redrawTimer = null;
+    if (recorder.state !== "recording") {
+      console.warn("A gravação de teste terminou antes do esperado.");
+      return false;
+    }
+    recorder.stop();
+    const completed = await Promise.race([
+      finished,
+      new Promise((resolve) => window.setTimeout(() => resolve(false), 5000))
+    ]);
+    if (!completed) {
+      console.warn("A gravação de teste não foi concluída.");
+      return false;
+    }
+    const blob = new Blob(chunks, { type: recorder.mimeType });
+    video = document.createElement("video");
+    if (!blob.size) return false;
+    objectUrl = URL.createObjectURL(blob);
+    const playable = await new Promise((resolve) => {
+      const timeout = window.setTimeout(() => resolve(false), 5000);
+      video.addEventListener("loadedmetadata", () => {
+        window.clearTimeout(timeout);
+        resolve(video.videoWidth > 0 && video.videoHeight > 0);
+      }, { once: true });
+      video.addEventListener("error", () => {
+        window.clearTimeout(timeout);
+        resolve(false);
+      }, { once: true });
+      video.src = objectUrl;
+      video.load();
+    });
+    if (!playable) return false;
+    if (format.separateNarration) return true;
+
+    audioSource = audioContext.createMediaElementSource(video);
+    analyser = audioContext.createAnalyser();
+    silentGain = audioContext.createGain();
+    silentGain.gain.value = 0;
+    audioSource.connect(analyser).connect(silentGain).connect(audioContext.destination);
+    const started = await Promise.race([
+      video.play().then(() => true),
+      new Promise((resolve) => window.setTimeout(() => resolve(false), 5000))
+    ]);
+    if (!started) return false;
+    const samples = new Uint8Array(analyser.fftSize);
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      await new Promise((resolve) => window.setTimeout(resolve, 50));
+      analyser.getByteTimeDomainData(samples);
+      if (samples.some((sample) => Math.abs(sample - 128) > 2)) return true;
+    }
+    return false;
+  } catch (error) {
+    console.warn("Não foi possível testar o formato de vídeo com áudio.", error);
+    return false;
+  } finally {
+    if (redrawTimer) window.clearInterval(redrawTimer);
+    if (recorder && recorder.state === "recording") recorder.stop();
+    if (oscillatorStarted) oscillator.stop();
+    if (oscillator) oscillator.disconnect();
+    if (video) {
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+    }
+    if (audioSource) audioSource.disconnect();
+    if (analyser) analyser.disconnect();
+    if (silentGain) silentGain.disconnect();
+    stream.getTracks().forEach((track) => track.stop());
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+  }
+}
+
+function synchronizeVideoNarration(video, audioContext, buffers, durations) {
+  const gain = audioContext.createGain();
+  gain.connect(audioContext.destination);
+  let sources = [];
+  let version = 0;
+
+  function stopNarration() {
+    version += 1;
+    for (const source of sources) {
+      source.stop();
+      source.disconnect();
+    }
+    sources = [];
+  }
+
+  function updateVolume() {
+    gain.gain.value = video.muted ? 0 : video.volume;
+  }
+
+  async function startNarration() {
+    stopNarration();
+    const requestVersion = version;
+    if (video.paused || video.seeking || video.ended) return;
+    try {
+      await audioContext.resume();
+      if (requestVersion !== version || video.paused || video.seeking || video.ended) return;
+      const position = video.currentTime;
+      const rate = video.playbackRate;
+      let sceneStart = 0.1;
+      for (let index = 0; index < buffers.length; index += 1) {
+        const buffer = buffers[index];
+        const offset = Math.max(0, position - sceneStart);
+        if (offset < buffer.duration) {
+          const source = audioContext.createBufferSource();
+          source.buffer = buffer;
+          source.playbackRate.value = rate;
+          source.connect(gain);
+          source.start(audioContext.currentTime + Math.max(0, (sceneStart - position) / rate), offset);
+          sources.push(source);
+        }
+        sceneStart += durations[index];
+      }
+    } catch (error) {
+      console.error("Não foi possível reproduzir a narração.", error);
+      video.pause();
+      videoGenerationStatus.textContent = "Não foi possível reproduzir a narração do vídeo.";
+    }
+  }
+
+  const start = () => { void startNarration(); };
+  const startEvents = ["playing", "seeked", "ratechange"];
+  const stopEvents = ["pause", "waiting", "seeking", "ended"];
+  startEvents.forEach((event) => video.addEventListener(event, start));
+  stopEvents.forEach((event) => video.addEventListener(event, stopNarration));
+  video.addEventListener("volumechange", updateVolume);
+  updateVolume();
+
+  return () => {
+    startEvents.forEach((event) => video.removeEventListener(event, start));
+    stopEvents.forEach((event) => video.removeEventListener(event, stopNarration));
+    video.removeEventListener("volumechange", updateVolume);
+    stopNarration();
+    gain.disconnect();
+    audioContext.close().catch((error) => console.error("Não foi possível fechar o áudio do vídeo.", error));
+  };
+}
+
+async function getAssistanceScript() {
   const baseSteps = getGuideSteps();
   const device = getSelectedDeviceDetails();
-  const illustratedInstall = isIphone17() && selectedTask === "install-app";
-  let steps = baseSteps;
-  let scriptSource = "roteiros revisados";
+  const payload = {
+    task: getSelectedTaskTitle(),
+    device_type: selectedDeviceType,
+    brand: device.brand,
+    model: device.model,
+    steps: baseSteps,
+    generate_new: selectedTask === "custom"
+  };
+  const key = JSON.stringify(payload);
+  if (cachedScript?.key === key) return cachedScript.result;
+  if (pendingScript?.key === key) return pendingScript.promise;
 
-  if (!illustratedInstall) {
+  const request = { key };
+  request.promise = (async () => {
     try {
       const scriptResponse = await fetch("/api/ai/script", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          task: getSelectedTaskTitle(),
-          device_type: selectedDeviceType,
-          brand: device.brand,
-          model: device.model,
-          steps: baseSteps
-        })
+        body: JSON.stringify(payload)
       });
-      if (scriptResponse.ok) {
-        const scriptData = await scriptResponse.json();
-        if (Array.isArray(scriptData.steps) && scriptData.steps.length) {
-          steps = scriptData.steps;
-          scriptSource = scriptData.source === "ollama"
-            ? "modelo IA local"
-            : "roteiros revisados";
+      if (!scriptResponse.ok) {
+        if (payload.generate_new && scriptResponse.status === 422) {
+          throw new Error("Para gerar o roteiro, inicie uma nova consulta e escolha um assunto da lista.");
         }
+        if (payload.generate_new) throw new Error("Não foi possível gerar o roteiro no Azure. Tente novamente.");
+        throw new Error(`API de roteiro respondeu ${scriptResponse.status}.`);
       }
+      const result = await scriptResponse.json();
+      if (!Array.isArray(result.steps) || !result.steps.length
+          || !result.steps.every((step) => typeof step === "string" && step.trim())) {
+        throw new Error("A API retornou um roteiro inválido.");
+      }
+      if (payload.generate_new && result.source !== "azure") {
+        throw new Error("Não foi possível gerar o roteiro no Azure. Tente novamente.");
+      }
+      if ((result.source === "ollama" || result.source === "azure") && pendingScript === request) {
+        cachedScript = { key, result };
+      }
+      return result;
     } catch (error) {
-      // The reviewed local steps remain available if the API is temporarily unavailable.
+      console.error("Não foi possível gerar as dicas de IA.", error);
+      if (payload.generate_new) throw error;
+      return { source: "local", steps: baseSteps };
+    } finally {
+      if (pendingScript === request) pendingScript = null;
     }
-  }
+  })();
+  pendingScript = request;
+  return request.promise;
+}
+
+async function createAiVideoAssets() {
+  const illustratedInstall = isIphone17() && selectedTask === "install-app";
+  const result = await getAssistanceScript();
+  const steps = result.steps;
+  const scriptSource = result.source === "ollama" || result.source === "azure"
+    ? "modelo IA"
+    : "roteiros revisados";
 
   let plan = null;
   try {
@@ -1108,11 +1379,16 @@ async function generateLocalVideo() {
     videoGenerationStatus.textContent = "Não foi possível preparar o vídeo neste navegador.";
     return;
   }
+  const videoFormats = getVideoFormats();
+  if (!videoFormats.length) {
+    videoGenerationStatus.textContent = "Este navegador não permite reproduzir o vídeo com narração. Use outro navegador ou o guia passo a passo.";
+    return;
+  }
 
   generateVideoButton.disabled = true;
   const generationId = ++videoGenerationId;
-  generatedVideoArea.hidden = true;
-  videoGenerationStatus.textContent = "Preparando roteiro pela API...";
+  clearGeneratedVideo();
+  videoGenerationStatus.textContent = "Preparando roteiro. Se a IA estiver ativa, esta etapa pode levar alguns minutos.";
   let audioContext;
   let stream;
   let recorder;
@@ -1128,6 +1404,20 @@ async function generateLocalVideo() {
     await audioContext.resume();
     if (audioContext.state !== "running") {
       throw new Error("Não foi possível ativar o áudio do navegador.");
+    }
+
+    let videoFormat;
+    for (const format of videoFormats) {
+      const playable = await canPlayRecordedFormat(format, audioContext);
+      if (generationId !== videoGenerationId) return;
+      if (playable) {
+        videoFormat = format;
+        break;
+      }
+      console.warn("Um formato de vídeo não passou no teste de reprodução.");
+    }
+    if (!videoFormat) {
+      throw new Error("Este navegador não permite reproduzir o vídeo com narração.");
     }
 
     const assets = await createAiVideoAssets();
@@ -1158,8 +1448,9 @@ async function generateLocalVideo() {
 
     const audioDestination = audioContext.createMediaStreamDestination();
     stream = canvas.captureStream(2);
-    audioDestination.stream.getAudioTracks().forEach((track) => stream.addTrack(track));
-    const videoFormat = getVideoFormat();
+    if (!videoFormat.separateNarration) {
+      audioDestination.stream.getAudioTracks().forEach((track) => stream.addTrack(track));
+    }
     recorder = new MediaRecorder(stream, videoFormat.mimeType ? { mimeType: videoFormat.mimeType } : undefined);
     const recordingFinished = new Promise((resolve) => {
       recorder.addEventListener("dataavailable", (event) => {
@@ -1175,6 +1466,7 @@ async function generateLocalVideo() {
       }, { once: true });
     });
 
+    const sceneDurations = [];
     recorder.start();
     for (let index = 0; index < scenes.length; index += 1) {
       if (generationId !== videoGenerationId) return;
@@ -1196,11 +1488,13 @@ async function generateLocalVideo() {
         narrationBuffers[index].duration + 0.6,
         assets.illustratedInstall ? 7 : scene.duration_seconds || 3.2
       );
+      sceneDurations.push(durationSeconds);
       const redrawTimer = window.setInterval(drawScene, 250);
       try {
         await new Promise((resolve) => window.setTimeout(
           resolve,
-          Math.ceil(durationSeconds * 1000)
+          Math.ceil((durationSeconds
+            + (videoFormat.separateNarration && index === scenes.length - 1 ? 0.6 : 0)) * 1000)
         ));
       } finally {
         window.clearInterval(redrawTimer);
@@ -1251,17 +1545,23 @@ async function generateLocalVideo() {
       generatedVideo.addEventListener("error", onError);
     });
     if (generationId !== videoGenerationId) return;
+    if (videoFormat.separateNarration) {
+      cleanupVideoNarration = synchronizeVideoNarration(
+        generatedVideo, audioContext, narrationBuffers, sceneDurations
+      );
+      audioContext = null;
+    }
     generatedVideoArea.hidden = false;
-    videoGenerationStatus.textContent = "";
+    const sourceNotice = assets.scriptSource === "modelo IA"
+      ? "Vídeo com dicas geradas por IA. Elas podem conter erros; confira os passos no manual do aparelho."
+      : "Vídeo preparado com os roteiros revisados.";
+    videoGenerationStatus.textContent = sourceNotice + (videoFormat.separateNarration
+      ? " A narração é reproduzida separadamente nesta aplicação."
+      : "");
   } catch (error) {
     if (generationId !== videoGenerationId) return;
     console.error("Erro ao gerar o vídeo.", error);
-    if (generatedVideoUrl) {
-      generatedVideo.removeAttribute("src");
-      generatedVideo.load();
-      URL.revokeObjectURL(generatedVideoUrl);
-      generatedVideoUrl = "";
-    }
+    clearGeneratedVideo();
     videoGenerationStatus.textContent = error instanceof Error
       ? `${error.message} Tente novamente ou use o guia passo a passo.`
       : "Não foi possível gerar o vídeo. Tente novamente ou use o guia passo a passo.";
